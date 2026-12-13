@@ -1,8 +1,9 @@
 import type { GameEngine } from './GameEngine'
 import { ARENA_W, ARENA_H } from './GameEngine'
 import { ENEMIES } from './content/enemies'
+import { ARENAS } from './content/arenas'
 import { WEAPONS, WEAPON_SLOTS } from './content/weapons'
-import type { Enemy } from './types'
+import type { Enemy, Obstacle } from './types'
 
 export class Renderer {
   private ctx: CanvasRenderingContext2D
@@ -17,23 +18,29 @@ export class Renderer {
 
   draw() {
     const ctx = this.ctx, g = this.game, W = g.viewW, H = g.viewH
+    const palette = ARENAS[g.arenaId].palette
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
-    ctx.fillStyle = '#182722'; ctx.fillRect(0, 0, W, H)
+    ctx.fillStyle = palette.border
+    ctx.fillRect(0, 0, W, H)
     const shakeX = g.shake ? (Math.random() - 0.5) * g.shake : 0
     const shakeY = g.shake ? (Math.random() - 0.5) * g.shake : 0
     ctx.save()
     ctx.translate(W / 2 - g.cameraX + shakeX, H / 2 - g.cameraY + shakeY)
     this.drawArena()
+    this.drawDecals()
     for (const f of g.feathers) if (f.active && this.visible(f.x, f.y, 30)) this.drawFeather(f.x, f.y, f.phase)
     for (const p of g.projectiles) if (p.active && p.team === 'enemy' && this.visible(p.x, p.y, 30)) this.drawProjectile(p)
+    this.drawObstaclesBelow()
     for (const e of g.enemies) if (e.active && this.visible(e.x, e.y, e.r + 40)) this.drawEnemy(e)
+    this.drawObstaclesAbove()
     for (const p of g.projectiles) if (p.active && p.team === 'player' && this.visible(p.x, p.y, 50)) this.drawProjectile(p)
     this.drawCat()
     this.drawWeapons()
-    for (const p of g.particles) if (p.active && this.visible(p.x, p.y, 50)) this.drawParticle(p)
+    for (const p of g.particles) if (p.active && this.visible(p.x, p.y, 80)) this.drawParticle(p)
     ctx.restore()
     const vignette = ctx.createRadialGradient(W / 2, H / 2, 250, W / 2, H / 2, 760)
-    vignette.addColorStop(0, 'rgba(9,18,15,0)'); vignette.addColorStop(1, 'rgba(9,18,15,.38)')
+    vignette.addColorStop(0, 'rgba(9,18,15,0)')
+    vignette.addColorStop(1, palette.vignette)
     ctx.fillStyle = vignette; ctx.fillRect(0, 0, W, H)
   }
 
@@ -43,13 +50,13 @@ export class Renderer {
   }
 
   private drawArena() {
-    const ctx = this.ctx, g = this.game
-    ctx.fillStyle = '#304b3b'; ctx.fillRect(0, 0, ARENA_W, ARENA_H)
+    const ctx = this.ctx, g = this.game, palette = ARENAS[g.arenaId].palette
+    ctx.fillStyle = palette.ground; ctx.fillRect(0, 0, ARENA_W, ARENA_H)
     const left = Math.max(0, Math.floor((g.cameraX - g.viewW / 2) / 80) * 80)
     const right = Math.min(ARENA_W, g.cameraX + g.viewW / 2 + 80)
     const top = Math.max(0, Math.floor((g.cameraY - g.viewH / 2) / 80) * 80)
     const bottom = Math.min(ARENA_H, g.cameraY + g.viewH / 2 + 80)
-    ctx.strokeStyle = 'rgba(166,193,132,.075)'; ctx.lineWidth = 1
+    ctx.strokeStyle = palette.grid; ctx.lineWidth = 1
     ctx.beginPath()
     for (let x = left; x <= right; x += 80) { ctx.moveTo(x, top); ctx.lineTo(x, bottom) }
     for (let y = top; y <= bottom; y += 80) { ctx.moveTo(left, y); ctx.lineTo(right, y) }
@@ -58,12 +65,142 @@ export class Renderer {
       const hash = Math.abs(Math.sin(x * 12.3 + y * 4.7))
       if (hash > 0.45) {
         const gx = x + 12 + hash * 38, gy = y + 15 + hash * 29
-        ctx.strokeStyle = 'rgba(160,188,116,.19)'; ctx.lineWidth = 2
+        ctx.strokeStyle = palette.tuft; ctx.lineWidth = 2
         ctx.beginPath(); ctx.moveTo(gx, gy + 5); ctx.lineTo(gx - 3, gy); ctx.moveTo(gx, gy + 5); ctx.lineTo(gx + 4, gy - 2); ctx.stroke()
       }
     }
-    ctx.strokeStyle = '#182d25'; ctx.lineWidth = 28; ctx.strokeRect(0, 0, ARENA_W, ARENA_H)
-    ctx.strokeStyle = '#79915c'; ctx.lineWidth = 3; ctx.setLineDash([18, 14]); ctx.strokeRect(19, 19, ARENA_W - 38, ARENA_H - 38); ctx.setLineDash([])
+    this.drawDecor()
+    ctx.strokeStyle = palette.border; ctx.lineWidth = 28; ctx.strokeRect(0, 0, ARENA_W, ARENA_H)
+    ctx.strokeStyle = palette.borderDash; ctx.lineWidth = 3; ctx.setLineDash([18, 14]); ctx.strokeRect(19, 19, ARENA_W - 38, ARENA_H - 38); ctx.setLineDash([])
+  }
+
+  private drawDecor() {
+    const ctx = this.ctx, g = this.game
+    const left = g.cameraX - g.viewW / 2 - 60, right = g.cameraX + g.viewW / 2 + 60
+    const top = g.cameraY - g.viewH / 2 - 60, bottom = g.cameraY + g.viewH / 2 + 60
+    for (const item of g.decorForRender) {
+      if (item.x < left || item.x > right || item.y < top || item.y > bottom) continue
+      if (item.kind === 'flower') {
+        const sway = Math.sin(g.run.elapsed * 1.4 + item.seed * 9) * 1.6
+        ctx.strokeStyle = 'rgba(150,175,110,.5)'; ctx.lineWidth = 2
+        ctx.beginPath(); ctx.moveTo(item.x, item.y + 5); ctx.lineTo(item.x + sway, item.y - 6); ctx.stroke()
+        ctx.fillStyle = item.seed > 0.5 ? '#e5c85f' : '#d9a0c0'
+        ctx.beginPath(); ctx.arc(item.x + sway, item.y - 8, 2.6, 0, Math.PI * 2); ctx.fill()
+      } else if (item.kind === 'pebble') {
+        ctx.fillStyle = 'rgba(120,115,90,.35)'
+        ctx.beginPath(); ctx.ellipse(item.x, item.y, 4 + item.seed * 5, 3 + item.seed * 3, item.seed * 3, 0, Math.PI * 2); ctx.fill()
+      } else if (item.kind === 'bed') {
+        ctx.fillStyle = 'rgba(70,52,34,.55)'
+        ctx.beginPath(); ctx.roundRect(item.x - 110, item.y - 26, 220, 52, 8); ctx.fill()
+        ctx.strokeStyle = 'rgba(58,44,28,.7)'; ctx.lineWidth = 3; ctx.stroke()
+        for (let i = 0; i < 4; i++) {
+          const gx = item.x - 80 + i * 52, gy = item.y - 8 + Math.sin(item.seed * 7 + i) * 8
+          ctx.strokeStyle = 'rgba(140,180,110,.55)'; ctx.lineWidth = 2.4
+          ctx.beginPath(); ctx.moveTo(gx, gy + 8); ctx.lineTo(gx, gy - 9); ctx.moveTo(gx, gy + 2); ctx.lineTo(gx - 6, gy - 8); ctx.moveTo(gx, gy + 2); ctx.lineTo(gx + 6, gy - 8); ctx.stroke()
+        }
+      } else {
+        const sway = Math.sin(g.run.elapsed * 1.2 + item.seed * 8) * 1.2
+        ctx.strokeStyle = 'rgba(150,180,120,.35)'; ctx.lineWidth = 2
+        ctx.beginPath(); ctx.moveTo(item.x, item.y + 4); ctx.lineTo(item.x + sway, item.y - 5); ctx.stroke()
+      }
+    }
+  }
+
+  private drawDecals() {
+    const ctx = this.ctx, g = this.game
+    for (const d of g.decals) {
+      if (!d.active || !this.visible(d.x, d.y, d.r + 20)) continue
+      ctx.globalAlpha = 0.4 * Math.min(1, d.life / d.maxLife + 0.15)
+      ctx.fillStyle = d.color
+      ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r, d.r * 0.72, 0, 0, Math.PI * 2); ctx.fill()
+      ctx.globalAlpha = 1
+    }
+  }
+
+  private drawObstaclesBelow() {
+    const g = this.game
+    for (const o of g.obstacles) {
+      if (!this.visible(o.x, o.y, o.r + 90)) continue
+      if (o.kind === 'tree') this.drawTreeBase(o)
+      else if (o.kind === 'rock') this.drawRock(o)
+      else this.drawBush(o, false)
+    }
+  }
+
+  // Canopies and bush tops render above units: ducks can hide inside bushes.
+  private drawObstaclesAbove() {
+    const g = this.game
+    for (const o of g.obstacles) {
+      if (!this.visible(o.x, o.y, o.r + 110)) continue
+      if (o.kind === 'tree') this.drawTreeTop(o)
+      else if (o.kind === 'bush') this.drawBush(o, true)
+    }
+  }
+
+  private drawRock(o: Obstacle) {
+    const ctx = this.ctx
+    ctx.fillStyle = 'rgba(10,18,14,.3)'
+    ctx.beginPath(); ctx.ellipse(o.x + 4, o.y + o.r * 0.5, o.r * 1.05, o.r * 0.4, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.seed * 0.8 - 0.4)
+    ctx.fillStyle = o.seed > 0.5 ? '#8b8a78' : '#7b7a6a'
+    ctx.strokeStyle = '#3a3c30'; ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.moveTo(-o.r, o.r * 0.35)
+    ctx.lineTo(-o.r * 0.7, -o.r * 0.55)
+    ctx.lineTo(0, -o.r * 0.85)
+    ctx.lineTo(o.r * 0.8, -o.r * 0.4)
+    ctx.lineTo(o.r, o.r * 0.35)
+    ctx.closePath()
+    ctx.fill(); ctx.stroke()
+    ctx.strokeStyle = 'rgba(220,215,190,.25)'; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.moveTo(-o.r * 0.4, -o.r * 0.15); ctx.lineTo(o.r * 0.3, -o.r * 0.45); ctx.stroke()
+    ctx.restore()
+  }
+
+  private drawTreeBase(o: Obstacle) {
+    const ctx = this.ctx
+    ctx.fillStyle = 'rgba(10,18,14,.32)'
+    ctx.beginPath(); ctx.ellipse(o.x + 5, o.y + 6, o.r * 1.5, o.r * 0.55, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = '#5d4630'; ctx.strokeStyle = '#332619'; ctx.lineWidth = 3
+    ctx.beginPath(); ctx.roundRect(o.x - o.r * 0.45, o.y - o.r * 1.2, o.r * 0.9, o.r * 2.2, 6); ctx.fill(); ctx.stroke()
+  }
+
+  private drawTreeTop(o: Obstacle) {
+    const ctx = this.ctx
+    const sway = Math.sin(this.game.run.elapsed * 0.9 + o.seed * 10) * 3
+    ctx.save(); ctx.translate(o.x + sway, o.y - o.r * 1.6)
+    ctx.fillStyle = o.seed > 0.5 ? '#3e6b3a' : '#486f3c'
+    ctx.strokeStyle = '#22381f'; ctx.lineWidth = 3
+    for (const [dx, dy, r] of [[-o.r * 0.8, o.r * 0.25, o.r * 0.95], [o.r * 0.8, o.r * 0.2, o.r * 0.9], [0, -o.r * 0.5, o.r * 1.15]] as const) {
+      ctx.beginPath(); ctx.arc(dx, dy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+    }
+    ctx.fillStyle = 'rgba(220,240,170,.12)'
+    ctx.beginPath(); ctx.arc(-o.r * 0.35, -o.r * 0.7, o.r * 0.55, 0, Math.PI * 2); ctx.fill()
+    ctx.restore()
+  }
+
+  private drawBush(o: Obstacle, top: boolean) {
+    const ctx = this.ctx
+    if (!top) {
+      ctx.fillStyle = 'rgba(10,18,14,.25)'
+      ctx.beginPath(); ctx.ellipse(o.x, o.y + o.r * 0.5, o.r * 1.05, o.r * 0.4, 0, 0, Math.PI * 2); ctx.fill()
+      return
+    }
+    const sway = Math.sin(this.game.run.elapsed * 1.1 + o.seed * 9) * 2
+    ctx.save(); ctx.translate(o.x + sway, o.y)
+    ctx.fillStyle = o.seed > 0.5 ? '#547c42' : '#5d8747'
+    ctx.strokeStyle = '#2c4224'; ctx.lineWidth = 3
+    for (const [dx, dy, r] of [[-o.r * 0.55, 2, o.r * 0.62], [o.r * 0.55, 2, o.r * 0.62], [0, -o.r * 0.35, o.r * 0.78]] as const) {
+      ctx.beginPath(); ctx.arc(dx, dy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+    }
+    if (o.seed > 0.72) {
+      ctx.fillStyle = '#c96b6b'
+      for (let i = 0; i < 4; i++) {
+        const a = o.seed * 20 + i * 1.7
+        ctx.beginPath(); ctx.arc(Math.cos(a) * o.r * 0.5, Math.sin(a) * o.r * 0.4, 3, 0, Math.PI * 2); ctx.fill()
+      }
+    }
+    ctx.restore()
   }
 
   private drawFeather(x: number, y: number, phase: number) {
@@ -148,6 +285,15 @@ export class Renderer {
 
   private drawCat() {
     const ctx = this.ctx, g = this.game, p = g.player
+    // Rage aura behind the cat.
+    if (p.rageTimer > 0) {
+      const pulse = 0.35 + Math.sin(p.rageTimer * 18) * 0.12
+      ctx.save()
+      ctx.strokeStyle = `rgba(255,120,90,${pulse * Math.min(1, p.rageTimer)})`
+      ctx.lineWidth = 4
+      ctx.beginPath(); ctx.arc(p.x, p.y, 40 + Math.sin(p.rageTimer * 9) * 4, 0, Math.PI * 2); ctx.stroke()
+      ctx.restore()
+    }
     ctx.save(); ctx.translate(p.x, p.y)
     if (p.invulnerable > 0 && Math.floor(p.invulnerable * 14) % 2 === 0) ctx.globalAlpha = 0.48
     ctx.fillStyle = 'rgba(8,17,14,.34)'; ctx.beginPath(); ctx.ellipse(0, 19, 25, 9, 0, 0, Math.PI * 2); ctx.fill()
@@ -168,7 +314,8 @@ export class Renderer {
     ctx.fillStyle = '#37423d'; ctx.beginPath(); ctx.ellipse(0, -2, 10, 6, 0, 0, Math.PI * 2); ctx.fill()
     ctx.fillStyle = '#b07875'; ctx.beginPath(); ctx.moveTo(-3, -6); ctx.lineTo(3, -6); ctx.lineTo(0, -2); ctx.closePath(); ctx.fill()
     // eyes
-    ctx.fillStyle = '#d5e86a'; ctx.beginPath(); ctx.ellipse(-8, -12, 5, 3.4, 0.12, 0, Math.PI * 2); ctx.ellipse(8, -12, 5, 3.4, -0.12, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = p.rageTimer > 0 ? '#ff7d5e' : '#d5e86a'
+    ctx.beginPath(); ctx.ellipse(-8, -12, 5, 3.4, 0.12, 0, Math.PI * 2); ctx.ellipse(8, -12, 5, 3.4, -0.12, 0, Math.PI * 2); ctx.fill()
     ctx.fillStyle = '#14201b'; ctx.fillRect(-8.7, -15, 1.8, 6); ctx.fillRect(6.9, -15, 1.8, 6)
     ctx.strokeStyle = '#0e1614'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-15, -19); ctx.lineTo(-4, -15); ctx.moveTo(15, -19); ctx.lineTo(4, -15); ctx.stroke()
     ctx.restore()
@@ -283,6 +430,18 @@ export class Renderer {
     ctx.globalAlpha = alpha
     if (p.text) {
       ctx.font = `900 ${p.size}px "Arial Narrow", sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(21,31,26,.75)'; ctx.strokeText(p.text, p.x, p.y); ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y)
+    } else if (p.kind === 'ring') {
+      const growth = 1 - alpha
+      ctx.globalAlpha = alpha * 0.7
+      ctx.strokeStyle = p.color; ctx.lineWidth = 3 + alpha * 3
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.35 + growth * 0.75), 0, Math.PI * 2); ctx.stroke()
+    } else if (p.kind === 'spark') {
+      const len = p.size * 3.5
+      ctx.strokeStyle = p.color; ctx.lineWidth = 1.6; ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.moveTo(p.x, p.y)
+      ctx.lineTo(p.x - Math.cos(p.angle) * len * (1 - alpha * 0.4), p.y - Math.sin(p.angle) * len * (1 - alpha * 0.4))
+      ctx.stroke()
     } else {
       ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2); ctx.fill()
     }

@@ -28,15 +28,44 @@ export function pickEnemy(wave: number, random: number): EnemyKind {
   return pool[Math.floor(random * pool.length)]
 }
 
+// Waves are now 3-4x longer than before: enough time for several level-ups
+// per wave and for build experimentation mid-combat.
 export function waveDuration(wave: number) {
-  if (wave === 20) return 90
-  return Math.min(34, 19 + wave * 0.65)
+  if (wave === 20) return 9999 // boss wave: ends when МЕГАУТКА falls
+  return Math.min(100, 56 + wave * 2.2)
 }
 
+// Slower cadence than the old short waves — roughly 1.6x enemies per wave in total,
+// weighted towards the late game where the level-up system has already matured.
 export function spawnInterval(wave: number) {
-  return Math.max(0.085, 0.62 - wave * 0.024)
+  return Math.max(0.3, 1.35 - wave * 0.05)
 }
 
 export function enemyCap(wave: number) {
-  return Math.min(190, 48 + wave * 7)
+  return Math.min(170, 40 + wave * 6)
+}
+
+export function eliteChance(wave: number) {
+  return wave >= 4 ? Math.min(0.13, (wave - 3) * 0.008) : 0
+}
+
+// Endless mode: difficulty expressed as a continuously growing pseudo-wave.
+export function endlessPseudoWave(elapsed: number) {
+  return 1 + elapsed / 40
+}
+
+export function endlessSpawnInterval(pseudoWave: number) {
+  return Math.max(0.2, 1.15 - pseudoWave * 0.035)
+}
+
+export function endlessCap(pseudoWave: number) {
+  return Math.min(210, 36 + pseudoWave * 7)
+}
+
+export const ENDLESS_BOSS_PSEUDO_WAVE = 9
+export const ENDLESS_BOSS_REPEAT = 8
+
+export function isEndlessBossDue(pseudoWave: number, bossesSpawned: number) {
+  const threshold = ENDLESS_BOSS_PSEUDO_WAVE + bossesSpawned * ENDLESS_BOSS_REPEAT
+  return pseudoWave >= threshold
 }

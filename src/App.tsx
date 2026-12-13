@@ -2,35 +2,77 @@ import { useCallback, useEffect, useState } from 'react'
 import { MainMenu } from './components/MainMenu'
 import { GameScreen } from './components/GameScreen'
 import { SettingsModal } from './components/SettingsModal'
-import { loadSettings, loadStats, saveSettings, saveStats } from './game/storage'
-import type { RunStats, Settings } from './game/types'
+import { Loadout } from './components/Loadout'
+import { loadSettings, loadProgress, saveSettings, saveProgress, recordRun, metaReward } from './game/storage'
+import type { SavedProgress } from './game/storage'
+import type { GameMode, ItemId, RunStats, Settings, WeaponId } from './game/types'
 import './App.css'
 
+type Screen = 'menu' | 'loadout' | 'game'
+
 export default function App() {
-  const [screen, setScreen] = useState<'menu' | 'game'>('menu')
+  const [screen, setScreen] = useState<Screen>('menu')
+  const [mode, setMode] = useState<GameMode>('campaign')
   const [runId, setRunId] = useState(0)
   const [settings, setSettings] = useState<Settings>(loadSettings)
-  const [stats, setStats] = useState(loadStats)
+  const [progress, setProgress] = useState<SavedProgress>(loadProgress)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [exitOpen, setExitOpen] = useState(false)
+  const [loadout, setLoadout] = useState<{ weapons: WeaponId[]; items: ItemId[]; trainings: string[] }>({ weapons: [], items: [], trainings: [] })
 
-  const play = useCallback(() => { setRunId(id => id + 1); setScreen('game') }, [])
+  const playCampaign = useCallback(() => { setMode('campaign'); setRunId(id => id + 1); setScreen('game') }, [])
+  const openLoadout = useCallback(() => { setMode('endless'); setScreen('loadout') }, [])
+  const beginEndless = useCallback((loadout: { weapons: WeaponId[]; items: ItemId[]; trainings: string[] }) => {
+    setLoadout(loadout)
+    setRunId(id => id + 1)
+    setScreen('game')
+  }, [])
+
   useEffect(() => {
-    const listener = (e: KeyboardEvent) => { if (screen === 'menu' && e.code === 'Enter' && !settingsOpen && !exitOpen) play() }
+    const listener = (e: KeyboardEvent) => {
+      if (screen === 'menu' && e.code === 'Enter' && !settingsOpen && !exitOpen) playCampaign()
+    }
     window.addEventListener('keydown', listener)
     return () => window.removeEventListener('keydown', listener)
-  }, [screen, settingsOpen, exitOpen, play])
+  }, [screen, settingsOpen, exitOpen, playCampaign])
 
   const updateSettings = (next: Settings) => { setSettings(next); saveSettings(next) }
-  const recordRun = useCallback((run: RunStats) => {
-    setStats(previous => {
-      const next = { ...previous, bestKills: Math.max(previous.bestKills, run.kills), maxWave: Math.max(previous.maxWave, run.wave), runs: previous.runs + 1, totalKills: previous.totalKills + run.kills, bestTime: Math.max(previous.bestTime, run.elapsed), victories: previous.victories + (run.victory ? 1 : 0) }
-      saveStats(next); return next
+
+  const handleRunEnd = useCallback((run: RunStats, level: number) => {
+    setProgress(previous => {
+      const next = recordRun(previous, run.mode, { kills: run.kills, wave: run.wave, elapsed: run.elapsed, victory: run.victory, level })
+      next.meta.fish += metaReward(run.mode, run.kills, run.wave, run.victory)
+      saveProgress(next)
+      return next
     })
   }, [])
 
   return <>
-    {screen === 'menu' ? <MainMenu stats={stats} onPlay={play} onSettings={() => setSettingsOpen(true)} onExit={() => setExitOpen(true)} exitOpen={exitOpen} onCloseExit={() => setExitOpen(false)}/> : <GameScreen key={runId} settings={settings} onSettings={() => setSettingsOpen(true)} onMenu={() => setScreen('menu')} onRestart={play} onRunRecorded={recordRun}/>}
-    {settingsOpen && <SettingsModal settings={settings} onChange={updateSettings} onClose={() => setSettingsOpen(false)}/>}
+    {screen === 'menu' && <MainMenu
+      progress={progress}
+      onPlay={playCampaign}
+      onEndless={openLoadout}
+      onSettings={() => setSettingsOpen(true)}
+      onExit={() => setExitOpen(true)}
+      exitOpen={exitOpen}
+      onCloseExit={() => setExitOpen(false)}
+    />}
+    {screen === 'loadout' && <Loadout
+      capital={130 + (progress.meta.talents.lunchbox ?? 0) * 25}
+      onBegin={beginEndless}
+      onBack={() => setScreen('menu')}
+    />}
+    {screen === 'game' && <GameScreen
+      key={runId}
+      mode={mode}
+      settings={settings}
+      meta={progress.meta}
+      loadout={loadout}
+      onSettings={() => setSettingsOpen(true)}
+      onMenu={() => setScreen('menu')}
+      onRestart={mode === 'campaign' ? playCampaign : openLoadout}
+      onRunRecorded={handleRunEnd}
+    />}
+    {settingsOpen && <SettingsModal settings={settings} onChange={updateSettings} onClose={() => setSettingsOpen(false)} />}
   </>
 }

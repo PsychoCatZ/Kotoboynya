@@ -1,0 +1,127 @@
+import { useMemo, useState } from 'react'
+import { ArrowRight, Check, Crosshair, Feather, Fish, Package, TrendingUp, X } from 'lucide-react'
+import { WEAPONS } from '../game/content/weapons'
+import { ITEMS } from '../game/content/items'
+import { TRAININGS } from '../game/content/trainings'
+import { RARITY_COLORS } from '../game/content/weapons'
+import type { ItemId, LoadoutEntry, Rarity, WeaponId } from '../game/types'
+
+interface Props {
+  capital: number
+  onBegin: (loadout: { weapons: WeaponId[]; items: ItemId[]; trainings: string[] }) => void
+  onBack: () => void
+}
+
+interface CatalogCard {
+  key: string
+  type: 'weapon' | 'item' | 'stat'
+  id: string
+  name: string
+  description: string
+  basePrice: number
+  rarity: Rarity
+  icon: React.ReactNode
+  maxCount: number
+  priceFor: (count: number) => number
+}
+
+const CATALOG: CatalogCard[] = [
+  ...Object.entries(WEAPONS).map(([id, def]) => ({
+    key: `weapon-${id}`, type: 'weapon' as const, id, name: def.name, description: def.description,
+    basePrice: def.price, rarity: 'good' as Rarity, icon: <Crosshair size={17} />, maxCount: 4,
+    priceFor: (count: number) => Math.round(def.price * (count + 1)), // каждый следующий уровень дороже
+  })),
+  ...Object.entries(ITEMS).map(([id, def]) => ({
+    key: `item-${id}`, type: 'item' as const, id, name: def.name, description: def.description,
+    basePrice: def.price, rarity: (def.unique ? 'rare' : 'common') as Rarity, icon: <Package size={17} />,
+    maxCount: def.unique ? 1 : 2, priceFor: (count: number) => Math.round(def.price * (1 + count * 0.5)),
+  })),
+  ...TRAININGS.map(def => ({
+    key: `stat-${def.id}`, type: 'stat' as const, id: def.id, name: def.name, description: def.description,
+    basePrice: def.price, rarity: 'common' as Rarity, icon: <TrendingUp size={17} />, maxCount: 2,
+    priceFor: (count: number) => Math.round(def.price * (1 + count * 0.6)),
+  })),
+]
+
+export const ENDLESS_BASE_CAPITAL = 130
+
+export function Loadout({ capital, onBegin, onBack }: Props) {
+  const [counts, setCounts] = useState<Record<string, number>>({})
+  const spent = useMemo(() => CATALOG.reduce((sum, card) => {
+    const count = counts[card.key] ?? 0
+    let total = 0
+    for (let i = 0; i < count; i++) total += card.priceFor(i)
+    return sum + total
+  }, 0), [counts])
+  const remaining = capital - spent
+  const weaponSlots = Object.entries(WEAPONS).filter(([id]) => (counts[`weapon-${id}`] ?? 0) > 0).length
+
+  const change = (card: CatalogCard, delta: number) => {
+    const count = counts[card.key] ?? 0
+    const next = Math.max(0, Math.min(card.maxCount, count + delta))
+    if (next === count) return
+    if (delta > 0) {
+      const price = card.priceFor(count)
+      if (price > remaining) return
+      if (card.type === 'weapon' && weaponSlots >= 6 && count === 0) return
+    }
+    setCounts(previous => ({ ...previous, [card.key]: next }))
+  }
+
+  const begin = () => {
+    const weapons: WeaponId[] = []
+    const items: ItemId[] = []
+    const trainings: string[] = []
+    const entries: LoadoutEntry[] = []
+    for (const card of CATALOG) {
+      const count = counts[card.key] ?? 0
+      if (!count) continue
+      entries.push({ type: card.type, id: card.id, count })
+      for (let i = 0; i < count; i++) {
+        if (card.type === 'weapon') weapons.push(card.id as WeaponId)
+        else if (card.type === 'item') items.push(card.id as ItemId)
+        else trainings.push(card.id)
+      }
+    }
+    onBegin({ weapons, items, trainings })
+  }
+
+  return <div className="loadout-screen overlay-screen">
+    <header className="loadout-header">
+      <div>
+        <p className="overline">УТКАРУБКА · ПОДГОТОВКА</p>
+        <h2>Собери кота</h2>
+        <p>Один забег. Одна волна. Ни одного магазина дальше. Дальше — только уровни и приёмы.</p>
+      </div>
+      <div className="loadout-wallet"><Feather size={24}/><b>{remaining}</b><span>из {capital} перьев</span></div>
+    </header>
+    <div className="loadout-toolbar">
+      <span>Слоты оружия: <b>{weaponSlots} / 6</b></span>
+      <span>Повторная покупка оружия повышает его уровень (до 4)</span>
+    </div>
+    <div className="loadout-grid">
+      {CATALOG.map(card => {
+        const count = counts[card.key] ?? 0
+        const price = card.priceFor(count)
+        const affordable = price <= remaining && count < card.maxCount
+        const blocked = card.type === 'weapon' && count === 0 && weaponSlots >= 6
+        return <article className={`shop-card loadout-card ${count > 0 ? 'owned' : ''}`} key={card.key} style={{ '--rarity': RARITY_COLORS[['common', 'good', 'rare', 'epic'].indexOf(card.rarity)] } as React.CSSProperties}>
+          <div className="shop-card-top"><span className="offer-type">{card.icon}</span><span className="rarity-label">{({ common: 'Обычное', good: 'Хорошее', rare: 'Редкое', epic: 'Эпическое' } as const)[card.rarity]}</span></div>
+          <h3>{card.name}</h3>
+          <p>{card.description}</p>
+          <div className="loadout-controls">
+            <button className="button button-secondary loadout-step" onClick={() => change(card, -1)} disabled={count === 0} aria-label={`Убрать ${card.name}`}>−</button>
+            <span className="loadout-count">{count > 0 && <Check size={15} />}{count > 0 ? `×${count}` : '—'}</span>
+            <button className="button button-primary loadout-step" onClick={() => change(card, 1)} disabled={!affordable || blocked} aria-label={`Взять ${card.name}`}>
+              {blocked ? 'Нет слота' : <><Feather size={15} />{price}</>}
+            </button>
+          </div>
+        </article>
+      })}
+    </div>
+    <footer className="loadout-footer">
+      <button className="button button-quiet" onClick={onBack}><X size={18}/> Назад</button>
+      <button className="button button-primary" onClick={begin}><Fish size={18}/> В мясорубку <ArrowRight size={19}/></button>
+    </footer>
+  </div>
+}

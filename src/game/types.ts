@@ -1,8 +1,11 @@
 export type Phase = 'menu' | 'playing' | 'levelUp' | 'waveEnd' | 'shop' | 'results'
+export type GameMode = 'campaign' | 'endless'
 export type EnemyKind = 'normal' | 'fast' | 'fat' | 'helmet' | 'shooter' | 'bomber' | 'elite' | 'boss'
 export type WeaponId = 'pistol' | 'claws' | 'shotgun' | 'rifle' | 'laser' | 'sardine' | 'yarn' | 'scratcher' | 'bat' | 'shovel'
-export type ItemId = 'fish' | 'box' | 'catnip' | 'slipper' | 'vacuum' | 'laserDot' | 'valerian' | 'ninthLife'
+export type ItemId = 'fish' | 'box' | 'catnip' | 'slipper' | 'vacuum' | 'laserDot' | 'valerian' | 'ninthLife' | 'thermos' | 'pillow'
 export type Rarity = 'common' | 'good' | 'rare' | 'epic'
+export type ArenaId = 'yard' | 'forest' | 'wasteland' | 'dacha'
+export type ObstacleKind = 'rock' | 'tree' | 'bush'
 
 export interface Stats {
   maxHp: number
@@ -11,6 +14,7 @@ export interface Stats {
   speed: number
   armor: number
   crit: number
+  critDamage: number
   pickup: number
   dodge: number
   regen: number
@@ -18,13 +22,25 @@ export interface Stats {
   projectileSpeed: number
   attackSize: number
   xpGain: number
+  lifeOnKill: number
+  pierceBonus: number
+  knockbackMul: number
+  rage: boolean
 }
 
 export interface Player {
   x: number; y: number; vx: number; vy: number; r: number
   hp: number; level: number; xp: number; xpNext: number
   invulnerable: number; aim: number; walk: number; ninthLives: number
+  rageTimer: number
   stats: Stats
+}
+
+export interface Obstacle {
+  kind: ObstacleKind
+  x: number; y: number; r: number
+  seed: number
+  blocks: boolean
 }
 
 export interface Enemy {
@@ -51,6 +67,12 @@ export interface Feather {
 export interface Particle {
   active: boolean; x: number; y: number; vx: number; vy: number
   life: number; maxLife: number; size: number; color: string; text?: string
+  kind: 'dot' | 'ring' | 'spark'
+  angle: number
+}
+
+export interface Decal {
+  active: boolean; x: number; y: number; r: number; life: number; maxLife: number; color: string
 }
 
 export interface WeaponState {
@@ -60,6 +82,7 @@ export interface WeaponState {
 export interface RunStats {
   kills: number; damage: number; taken: number; feathers: number
   elapsed: number; wave: number; victory: boolean
+  mode: GameMode
 }
 
 export interface Snapshot {
@@ -67,6 +90,7 @@ export interface Snapshot {
   wave: number; time: number; feathers: number; kills: number
   enemies: number; weapons: WeaponState[]; bossHp: number; bossMaxHp: number
   paused: boolean; fps: number
+  mode: GameMode
 }
 
 export interface Settings {
@@ -80,7 +104,8 @@ export interface Offer {
   price: number; rarity: Rarity; level?: number; sold: boolean
 }
 
-export interface PersistentStats {
-  bestKills: number; maxWave: number; runs: number; totalKills: number
-  bestTime: number; victories: number
+export interface LoadoutEntry {
+  type: 'weapon' | 'item' | 'stat'
+  id: string
+  count: number
 }

@@ -8,10 +8,11 @@ export class WeaponSystem {
 
   update(dt: number) {
     const g = this.game
+    const rageBonus = g.player.rageTimer > 0 ? 1.35 : 1
     for (const weapon of g.weapons) {
       const def = WEAPONS[weapon.id]
       weapon.flash = Math.max(0, weapon.flash - dt)
-      weapon.cooldown -= dt * g.player.stats.attackSpeed
+      weapon.cooldown -= dt * g.player.stats.attackSpeed * rageBonus
       const slot = WEAPON_SLOTS[g.weapons.indexOf(weapon)] ?? WEAPON_SLOTS[0]
       const originX = g.player.x + slot.x, originY = g.player.y + slot.y
       const target = g.findNearest(originX, originY, def.range * g.player.stats.attackSize)
@@ -31,7 +32,7 @@ export class WeaponSystem {
   }
 
   private crit() { return Math.random() < this.game.player.stats.crit }
-  private critDamage(base: number, crit: boolean) { return base * (crit ? 2 : 1) }
+  private critDamage(base: number, crit: boolean) { return base * (crit ? this.game.player.stats.critDamage : 1) }
 
   private fire(weapon: WeaponState, target?: Enemy) {
     const g = this.game, def = WEAPONS[weapon.id]
@@ -51,7 +52,7 @@ export class WeaponSystem {
       for (let i = 0; i < count; i++) {
         const spread = (i - (count - 1) / 2) * 0.1 + (weapon.id === 'rifle' ? (Math.random() - 0.5) * 0.12 : 0)
         const crit = this.crit(), speed = (weapon.id === 'rifle' ? 840 : 760) * speedScale
-        g.spawnProjectile('player', weapon.id, x, y, Math.cos(a + spread) * speed, Math.sin(a + spread) * speed, this.critDamage(base, crit), (weapon.id === 'rifle' ? 4 : 5) * sizeScale, 0.85, def.color, weapon.level >= 4 ? 1 : 0, 0, 0, crit, weapon.id)
+        g.spawnProjectile('player', weapon.id, x, y, Math.cos(a + spread) * speed, Math.sin(a + spread) * speed, this.critDamage(base, crit), (weapon.id === 'rifle' ? 4 : 5) * sizeScale, 0.85, def.color, (weapon.level >= 4 ? 1 : 0) + g.player.stats.pierceBonus, 0, 0, crit, weapon.id)
       }
       g.audio.tone('shot')
     } else if (weapon.id === 'shotgun') {
@@ -59,13 +60,15 @@ export class WeaponSystem {
       for (let i = 0; i < count; i++) {
         const angle = a + (i - (count - 1) / 2) * 0.12 + (Math.random() - 0.5) * 0.06
         const crit = this.crit()
-        g.spawnProjectile('player', 'pellet', x, y, Math.cos(angle) * 700 * speedScale, Math.sin(angle) * 700 * speedScale, this.critDamage(base, crit), 4 * sizeScale, 0.42, def.color, 0, 0, 0, crit, weapon.id)
+        g.spawnProjectile('player', 'pellet', x, y, Math.cos(angle) * 700 * speedScale, Math.sin(angle) * 700 * speedScale, this.critDamage(base, crit), 4 * sizeScale, 0.42, def.color, g.player.stats.pierceBonus, 0, 0, crit, weapon.id)
       }
-      g.audio.tone('shot'); g.shake = g.settings.screenShake ? 3 : 0
+      g.audio.tone('shot')
+      g.spawnParticleAt(x, y, '#c9c4ae', 3, 0.4, 'dot')
+      g.shake = g.settings.screenShake ? 3 : 0
     } else if (weapon.id === 'laser') {
       for (let i = 0; i <= extra; i++) {
         const angle = a + (i - extra / 2) * 0.07, crit = this.crit()
-        g.spawnProjectile('player', 'laser', x, y, Math.cos(angle) * 1500 * speedScale, Math.sin(angle) * 1500 * speedScale, this.critDamage(base, crit), 7 * sizeScale, 0.44, def.color, 2 + weapon.level, 0, 0, crit, weapon.id)
+        g.spawnProjectile('player', 'laser', x, y, Math.cos(angle) * 1500 * speedScale, Math.sin(angle) * 1500 * speedScale, this.critDamage(base, crit), 7 * sizeScale, 0.44, def.color, 2 + weapon.level + g.player.stats.pierceBonus, 0, 0, crit, weapon.id)
       }
       g.audio.tone('laser')
     } else if (weapon.id === 'sardine') {
@@ -83,7 +86,7 @@ export class WeaponSystem {
       g.audio.tone('shot')
     } else if (weapon.id === 'claws' || weapon.id === 'bat' || weapon.id === 'shovel') {
       const arc = weapon.id === 'shovel' ? 1.3 : weapon.id === 'bat' ? 1 : 0.85
-      const knockback = weapon.id === 'bat' ? 95 : weapon.id === 'shovel' ? 42 : 12
+      const knockback = (weapon.id === 'bat' ? 95 : weapon.id === 'shovel' ? 42 : 12) * g.player.stats.knockbackMul
       this.swing(weapon, a, base, arc, knockback)
     } else if (weapon.id === 'scratcher') {
       let hit = false
@@ -109,7 +112,10 @@ export class WeaponSystem {
       if (distance < range + enemy.r && Math.abs(delta) < arc) {
         const crit = this.crit()
         g.damageEnemy(enemy, this.critDamage(base, crit), crit, weapon)
-        if (enemy.active) { enemy.x += dx / distance * knockback; enemy.y += dy / distance * knockback }
+        if (enemy.active) {
+          const push = Math.min(knockback, 60 + knockback * enemy.r / 40)
+          g.pushEnemy(enemy, dx / distance * push, dy / distance * push)
+        }
         hit = true
       }
     })
