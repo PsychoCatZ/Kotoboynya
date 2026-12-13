@@ -5,6 +5,10 @@ export class Input {
   private originY = 0
   touchX = 0
   touchY = 0
+  // Mouse control: while the left button is held, the cat runs toward the cursor.
+  mouseX = 0
+  mouseY = 0
+  mouseDown = false
   onPause?: () => void
 
   private canvas: HTMLCanvasElement
@@ -15,8 +19,9 @@ export class Input {
     window.addEventListener('blur', this.blur)
     canvas.addEventListener('pointerdown', this.pointerDown)
     canvas.addEventListener('pointermove', this.pointerMove)
-    canvas.addEventListener('pointerup', this.pointerUp)
+    window.addEventListener('pointerup', this.pointerUp)
     canvas.addEventListener('pointercancel', this.pointerUp)
+    canvas.addEventListener('contextmenu', this.contextMenu)
   }
 
   private keyDown = (e: KeyboardEvent) => {
@@ -25,9 +30,19 @@ export class Input {
     this.keys.add(e.code)
   }
   private keyUp = (e: KeyboardEvent) => this.keys.delete(e.code)
-  private blur = () => { this.keys.clear(); this.resetTouch() }
+  private blur = () => { this.keys.clear(); this.resetTouch(); this.mouseDown = false }
+  private contextMenu = (e: MouseEvent) => e.preventDefault()
+  private trackMouse(e: PointerEvent) {
+    const rect = this.canvas.getBoundingClientRect()
+    this.mouseX = e.clientX - rect.left
+    this.mouseY = e.clientY - rect.top
+  }
   private pointerDown = (e: PointerEvent) => {
-    if (e.pointerType === 'mouse' || this.pointerId !== null) return
+    if (e.pointerType === 'mouse') {
+      if (e.button === 0) { this.trackMouse(e); this.mouseDown = true }
+      return
+    }
+    if (this.pointerId !== null) return
     e.preventDefault()
     this.pointerId = e.pointerId
     const rect = this.canvas.getBoundingClientRect()
@@ -36,6 +51,7 @@ export class Input {
     this.canvas.setPointerCapture(e.pointerId)
   }
   private pointerMove = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') { this.trackMouse(e); return }
     if (e.pointerId !== this.pointerId) return
     const rect = this.canvas.getBoundingClientRect()
     const dx = e.clientX - rect.left - this.originX
@@ -45,7 +61,10 @@ export class Input {
     this.touchX = dx / len * amount
     this.touchY = dy / len * amount
   }
-  private pointerUp = (e: PointerEvent) => { if (e.pointerId === this.pointerId) this.resetTouch() }
+  private pointerUp = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') { if (e.button === 0) this.mouseDown = false; return }
+    if (e.pointerId === this.pointerId) this.resetTouch()
+  }
   private resetTouch() { this.pointerId = null; this.touchX = 0; this.touchY = 0 }
 
   setTouchVector(x: number, y: number) {
@@ -71,7 +90,8 @@ export class Input {
     window.removeEventListener('blur', this.blur)
     this.canvas.removeEventListener('pointerdown', this.pointerDown)
     this.canvas.removeEventListener('pointermove', this.pointerMove)
-    this.canvas.removeEventListener('pointerup', this.pointerUp)
+    window.removeEventListener('pointerup', this.pointerUp)
     this.canvas.removeEventListener('pointercancel', this.pointerUp)
+    this.canvas.removeEventListener('contextmenu', this.contextMenu)
   }
 }

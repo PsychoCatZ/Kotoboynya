@@ -4,8 +4,8 @@ export type EnemyKind = 'normal' | 'fast' | 'fat' | 'helmet' | 'shooter' | 'bomb
 export type WeaponId = 'pistol' | 'claws' | 'shotgun' | 'rifle' | 'laser' | 'sardine' | 'yarn' | 'scratcher' | 'bat' | 'shovel'
 export type ItemId = 'fish' | 'box' | 'catnip' | 'slipper' | 'vacuum' | 'laserDot' | 'valerian' | 'ninthLife' | 'thermos' | 'pillow'
 export type Rarity = 'common' | 'good' | 'rare' | 'epic'
-export type ArenaId = 'yard' | 'forest' | 'wasteland' | 'dacha'
-export type ObstacleKind = 'rock' | 'tree' | 'bush'
+export type ArenaId = 'yard' | 'forest' | 'wasteland' | 'dacha' | 'desert' | 'winter'
+export type ObstacleKind = 'rock' | 'tree' | 'bush' | 'dune' | 'tumbleweed' | 'drift'
 
 export interface Stats {
   maxHp: number

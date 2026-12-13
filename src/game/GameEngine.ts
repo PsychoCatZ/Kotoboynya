@@ -244,7 +244,7 @@ export class GameEngine {
   }
 
   private updatePlayer(dt: number) {
-    const axis = this.input.axis()
+    const axis = this.mouseAxis() ?? this.input.axis()
     const speed = this.player.stats.speed
     this.player.vx += (axis.x * speed - this.player.vx) * Math.min(1, dt * 14)
     this.player.vy += (axis.y * speed - this.player.vy) * Math.min(1, dt * 14)
@@ -255,7 +255,25 @@ export class GameEngine {
     this.resolveObstacles(this.player, true)
     this.player.walk += Math.hypot(this.player.vx, this.player.vy) * dt * 0.035
     const target = this.findNearest(this.player.x, this.player.y, 700)
-    if (target) this.player.aim = Math.atan2(target.y - this.player.y, target.x - this.player.x)
+    if (this.mousePoint) {
+      // While the left button is held, the cat runs toward (and faces) the cursor.
+      this.player.aim = Math.atan2(this.mousePoint.y - this.player.y, this.mousePoint.x - this.player.x)
+    } else if (target) this.player.aim = Math.atan2(target.y - this.player.y, target.x - this.player.x)
+  }
+
+  // Cursor position in world coordinates (null when the mouse isn't steering).
+  private mousePoint: { x: number; y: number } | null = null
+  private mouseAxis() {
+    if (!this.input.mouseDown) { this.mousePoint = null; return null }
+    const rect = this.canvas.getBoundingClientRect()
+    if (rect.width < 1 || rect.height < 1) return null
+    const wx = this.cameraX + (this.input.mouseX * (this.viewW / rect.width) - this.viewW / 2)
+    const wy = this.cameraY + (this.input.mouseY * (this.viewH / rect.height) - this.viewH / 2)
+    const dx = wx - this.player.x, dy = wy - this.player.y
+    if (Math.hypot(dx, dy) < 14) { this.mousePoint = { x: wx, y: wy }; return { x: 0, y: 0 } }
+    const len = Math.hypot(dx, dy)
+    this.mousePoint = { x: wx, y: wy }
+    return { x: dx / len, y: dy / len }
   }
 
   // Circle vs obstacle resolution: rocks and trees are solid, bushes just slow ducks.
@@ -391,7 +409,7 @@ export class GameEngine {
   }
 
   inBush(x: number, y: number) {
-    for (const o of this.obstacles) if (o.kind === 'bush' && Math.hypot(o.x - x, o.y - y) < o.r) return true
+    for (const o of this.obstacles) if ((o.kind === 'bush' || o.kind === 'tumbleweed') && Math.hypot(o.x - x, o.y - y) < o.r) return true
     return false
   }
 

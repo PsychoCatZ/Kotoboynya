@@ -17,7 +17,7 @@ export interface ArenaTheme {
   tagline: string
   palette: ArenaPalette
   obstacles: { kind: ObstacleKind; count: number }
-  decor: 'flowers' | 'pebbles' | 'beds' | 'mixed'
+  decor: 'flowers' | 'pebbles' | 'beds' | 'mixed' | 'icy'
 }
 
 export const ARENAS: Record<ArenaId, ArenaTheme> = {
@@ -53,11 +53,27 @@ export const ARENAS: Record<ArenaId, ArenaTheme> = {
     obstacles: { kind: 'tree', count: 18 },
     decor: 'beds',
   },
+  desert: {
+    id: 'desert',
+    name: 'Пустыня',
+    tagline: 'Барханы молчат. Перекати-поле — нет.',
+    palette: { ground: '#6d5a35', grid: 'rgba(230,205,140,.06)', tuft: 'rgba(215,190,125,.16)', border: '#2c2312', borderDash: '#a98f52', vignette: 'rgba(24,17,6,.42)' },
+    obstacles: { kind: 'dune', count: 20 },
+    decor: 'mixed',
+  },
+  winter: {
+    id: 'winter',
+    name: 'Морозный двор',
+    tagline: 'Сугробы по пушистый живот. Утки не мёрзнут.',
+    palette: { ground: '#3e4c59', grid: 'rgba(190,215,240,.06)', tuft: 'rgba(200,220,245,.14)', border: '#1c242e', borderDash: '#8fa8c4', vignette: 'rgba(10,14,22,.42)' },
+    obstacles: { kind: 'drift', count: 18 },
+    decor: 'icy',
+  },
 }
 
-export const ARENA_ORDER: ArenaId[] = ['yard', 'forest', 'wasteland', 'dacha']
+export const ARENA_ORDER: ArenaId[] = ['yard', 'forest', 'wasteland', 'dacha', 'desert', 'winter']
 
-export interface DecorItem { x: number; y: number; kind: 'flower' | 'pebble' | 'bed' | 'tuft'; seed: number }
+export interface DecorItem { x: number; y: number; kind: 'flower' | 'pebble' | 'bed' | 'tuft' | 'ice' | 'snowpile'; seed: number }
 
 // Deterministic per-run arena layout: same seed = same arena.
 export function mulberry32(seed: number) {
@@ -74,6 +90,10 @@ const TREE_R = 15
 const ROCK_MIN = 17
 const ROCK_MAX = 38
 const BUSH_R = 26
+const DUNE_MIN = 34
+const DUNE_MAX = 62
+const DRIFT_MIN = 26
+const DRIFT_MAX = 46
 
 function mixObstacleKinds(theme: ArenaTheme, rng: () => number): ObstacleKind[] {
   const kinds: ObstacleKind[] = []
@@ -84,6 +104,10 @@ function mixObstacleKinds(theme: ArenaTheme, rng: () => number): ObstacleKind[] 
     for (let i = 0; i < count; i++) kinds.push(rng() < 0.7 ? 'tree' : 'bush')
   } else if (theme.id === 'wasteland') {
     for (let i = 0; i < count; i++) kinds.push(rng() < 0.8 ? 'rock' : 'bush')
+  } else if (theme.id === 'desert') {
+    for (let i = 0; i < count; i++) kinds.push(rng() < 0.62 ? 'dune' : 'tumbleweed')
+  } else if (theme.id === 'winter') {
+    for (let i = 0; i < count; i++) kinds.push(rng() < 0.55 ? 'drift' : rng() < 0.6 ? 'rock' : 'bush')
   } else {
     for (let i = 0; i < count; i++) kinds.push(rng() < 0.5 ? 'tree' : rng() < 0.6 ? 'rock' : 'bush')
   }
@@ -100,11 +124,14 @@ export function generateArena(id: ArenaId, seed: number): { obstacles: Obstacle[
     for (let attempt = 0; attempt < 30; attempt++) {
       const x = margin + rng() * (2200 - margin * 2)
       const y = margin + rng() * (1400 - margin * 2)
-      const r = kind === 'tree' ? TREE_R : kind === 'bush' ? BUSH_R : ROCK_MIN + rng() * (ROCK_MAX - ROCK_MIN)
+      const r = kind === 'tree' ? TREE_R : kind === 'bush' || kind === 'tumbleweed' ? BUSH_R
+        : kind === 'dune' ? DUNE_MIN + rng() * (DUNE_MAX - DUNE_MIN)
+        : kind === 'drift' ? DRIFT_MIN + rng() * (DRIFT_MAX - DRIFT_MIN)
+        : ROCK_MIN + rng() * (ROCK_MAX - ROCK_MIN)
       // Keep the cat's starting ground clear and give obstacles breathing room.
       if (Math.hypot(x - 1100, y - 700) < 320) continue
       if (obstacles.some(o => Math.hypot(o.x - x, o.y - y) < o.r + r + 46)) continue
-      obstacles.push({ kind, x, y, r, seed: rng(), blocks: kind !== 'bush' })
+      obstacles.push({ kind, x, y, r, seed: rng(), blocks: kind !== 'bush' && kind !== 'tumbleweed' })
       break
     }
   }
@@ -116,6 +143,7 @@ export function generateArena(id: ArenaId, seed: number): { obstacles: Obstacle[
     const kind = theme.decor === 'flowers' ? (rng() < 0.7 ? 'flower' : 'tuft')
       : theme.decor === 'pebbles' ? (rng() < 0.75 ? 'pebble' : 'tuft')
       : theme.decor === 'beds' ? (rng() < 0.45 ? 'bed' : rng() < 0.6 ? 'flower' : 'tuft')
+      : theme.decor === 'icy' ? (rng() < 0.4 ? 'ice' : rng() < 0.7 ? 'snowpile' : 'pebble')
       : (rng() < 0.4 ? 'flower' : rng() < 0.7 ? 'pebble' : 'tuft')
     decor.push({ x, y, kind, seed: rng() })
   }

@@ -86,6 +86,19 @@ export class Renderer {
         ctx.beginPath(); ctx.moveTo(item.x, item.y + 5); ctx.lineTo(item.x + sway, item.y - 6); ctx.stroke()
         ctx.fillStyle = item.seed > 0.5 ? '#e5c85f' : '#d9a0c0'
         ctx.beginPath(); ctx.arc(item.x + sway, item.y - 8, 2.6, 0, Math.PI * 2); ctx.fill()
+      } else if (item.kind === 'ice') {
+        // Frozen puddle: pale glassy patch with a highlight.
+        const w = 16 + item.seed * 22
+        ctx.fillStyle = 'rgba(170,205,235,.28)'
+        ctx.strokeStyle = 'rgba(210,235,255,.35)'; ctx.lineWidth = 2
+        ctx.beginPath(); ctx.ellipse(item.x, item.y, w, w * 0.55, item.seed * 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+        ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1.5
+        ctx.beginPath(); ctx.moveTo(item.x - w * 0.4, item.y - w * 0.1); ctx.lineTo(item.x + w * 0.1, item.y - w * 0.25); ctx.stroke()
+      } else if (item.kind === 'snowpile') {
+        ctx.fillStyle = 'rgba(226,238,250,.55)'
+        ctx.beginPath(); ctx.ellipse(item.x, item.y + 3, 10 + item.seed * 8, 5 + item.seed * 4, item.seed * 2, 0, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = 'rgba(255,255,255,.5)'
+        ctx.beginPath(); ctx.ellipse(item.x - 3, item.y, 5 + item.seed * 4, 3 + item.seed * 2, 0, 0, Math.PI * 2); ctx.fill()
       } else if (item.kind === 'pebble') {
         ctx.fillStyle = 'rgba(120,115,90,.35)'
         ctx.beginPath(); ctx.ellipse(item.x, item.y, 4 + item.seed * 5, 3 + item.seed * 3, item.seed * 3, 0, Math.PI * 2); ctx.fill()
@@ -123,6 +136,9 @@ export class Renderer {
       if (!this.visible(o.x, o.y, o.r + 90)) continue
       if (o.kind === 'tree') this.drawTreeBase(o)
       else if (o.kind === 'rock') this.drawRock(o)
+      else if (o.kind === 'dune') this.drawDune(o)
+      else if (o.kind === 'drift') this.drawDrift(o)
+      else if (o.kind === 'tumbleweed') this.drawTumbleweed(o)
       else this.drawBush(o, false)
     }
   }
@@ -135,6 +151,67 @@ export class Renderer {
       if (o.kind === 'tree') this.drawTreeTop(o)
       else if (o.kind === 'bush') this.drawBush(o, true)
     }
+  }
+
+  private drawDune(o: Obstacle) {
+    const ctx = this.ctx
+    ctx.fillStyle = 'rgba(30,20,6,.28)'
+    ctx.beginPath(); ctx.ellipse(o.x + 6, o.y + o.r * 0.4, o.r * 1.15, o.r * 0.38, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.seed * 0.6 - 0.3)
+    ctx.fillStyle = o.seed > 0.5 ? '#a8894e' : '#9c7f47'
+    ctx.strokeStyle = '#54421f'; ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.moveTo(-o.r, o.r * 0.3)
+    ctx.quadraticCurveTo(-o.r * 0.45, -o.r * 0.75, 0, -o.r * 0.8)
+    ctx.quadraticCurveTo(o.r * 0.5, -o.r * 0.7, o.r, o.r * 0.3)
+    ctx.closePath()
+    ctx.fill(); ctx.stroke()
+    // Wind ridges on the sunlit slope.
+    ctx.strokeStyle = 'rgba(240,215,150,.3)'; ctx.lineWidth = 2
+    for (let i = 0; i < 3; i++) {
+      const t = 0.25 + i * 0.22, y = o.r * 0.3 - t * o.r * 1.05, w = o.r * (1 - t * 0.8)
+      ctx.beginPath(); ctx.moveTo(-w * 0.7, y); ctx.quadraticCurveTo(0, y - o.r * 0.12, w * 0.7, y); ctx.stroke()
+    }
+    ctx.restore()
+  }
+
+  private drawDrift(o: Obstacle) {
+    const ctx = this.ctx
+    ctx.fillStyle = 'rgba(8,14,22,.3)'
+    ctx.beginPath(); ctx.ellipse(o.x + 5, o.y + o.r * 0.42, o.r * 1.1, o.r * 0.38, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.seed * 0.5 - 0.25)
+    ctx.fillStyle = o.seed > 0.5 ? '#dce8f2' : '#cfdeec'
+    ctx.strokeStyle = '#8fa6bd'; ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.moveTo(-o.r, o.r * 0.32)
+    ctx.quadraticCurveTo(-o.r * 0.55, -o.r * 0.7, -o.r * 0.1, -o.r * 0.62)
+    ctx.quadraticCurveTo(o.r * 0.3, -o.r * 0.9, o.r * 0.62, -o.r * 0.3)
+    ctx.quadraticCurveTo(o.r * 0.9, -o.r * 0.05, o.r, o.r * 0.32)
+    ctx.closePath()
+    ctx.fill(); ctx.stroke()
+    ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.moveTo(-o.r * 0.5, -o.r * 0.05); ctx.quadraticCurveTo(0, -o.r * 0.35, o.r * 0.45, -o.r * 0.05); ctx.stroke()
+    ctx.restore()
+  }
+
+  private drawTumbleweed(o: Obstacle) {
+    const ctx = this.ctx
+    const roll = this.game.run.elapsed * (0.6 + o.seed * 0.5) * (o.seed > 0.5 ? 1 : -1)
+    ctx.fillStyle = 'rgba(30,20,6,.22)'
+    ctx.beginPath(); ctx.ellipse(o.x + 3, o.y + o.r * 0.55, o.r * 0.95, o.r * 0.32, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.save(); ctx.translate(o.x, o.y - o.r * 0.15); ctx.rotate(roll)
+    ctx.strokeStyle = '#7d6434'; ctx.lineWidth = 2.2
+    ctx.fillStyle = 'rgba(125,100,52,.18)'
+    ctx.beginPath(); ctx.arc(0, 0, o.r * 0.8, 0, Math.PI * 2); ctx.fill()
+    // A messy ball of dry twigs.
+    for (let i = 0; i < 7; i++) {
+      const a = o.seed * 30 + i * 2.4
+      const rr = o.r * (0.35 + ((i * 37 + o.seed * 100) % 45) / 100)
+      ctx.beginPath()
+      ctx.arc(Math.cos(a) * o.r * 0.18, Math.sin(a) * o.r * 0.18, rr, a, a + 3.6 + (i % 3))
+      ctx.stroke()
+    }
+    ctx.restore()
   }
 
   private drawRock(o: Obstacle) {
@@ -176,6 +253,13 @@ export class Renderer {
     }
     ctx.fillStyle = 'rgba(220,240,170,.12)'
     ctx.beginPath(); ctx.arc(-o.r * 0.35, -o.r * 0.7, o.r * 0.55, 0, Math.PI * 2); ctx.fill()
+    if (this.game.arenaId === 'winter') {
+      // Snow settled on the canopy.
+      ctx.fillStyle = 'rgba(235,244,252,.85)'
+      for (const [dx, dy, r] of [[-o.r * 0.8, o.r * 0.25, o.r * 0.95], [o.r * 0.8, o.r * 0.2, o.r * 0.9], [0, -o.r * 0.5, o.r * 1.15]] as const) {
+        ctx.beginPath(); ctx.arc(dx, dy - r * 0.45, r * 0.55, Math.PI, Math.PI * 2); ctx.fill()
+      }
+    }
     ctx.restore()
   }
 

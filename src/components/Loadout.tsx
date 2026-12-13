@@ -43,7 +43,7 @@ const CATALOG: CatalogCard[] = [
   })),
 ]
 
-export const ENDLESS_BASE_CAPITAL = 130
+export const ENDLESS_BASE_CAPITAL = 350
 
 export function Loadout({ capital, onBegin, onBack }: Props) {
   const [counts, setCounts] = useState<Record<string, number>>({})

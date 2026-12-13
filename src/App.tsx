@@ -58,7 +58,7 @@ export default function App() {
       onCloseExit={() => setExitOpen(false)}
     />}
     {screen === 'loadout' && <Loadout
-      capital={130 + (progress.meta.talents.lunchbox ?? 0) * 25}
+      capital={350 + (progress.meta.talents.lunchbox ?? 0) * 25}
       onBegin={beginEndless}
       onBack={() => setScreen('menu')}
     />}
