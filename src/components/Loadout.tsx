@@ -4,9 +4,13 @@ import { WEAPONS } from '../game/content/weapons'
 import { ITEMS } from '../game/content/items'
 import { TRAININGS } from '../game/content/trainings'
 import { RARITY_COLORS } from '../game/content/weapons'
+import { ENDLESS_DIFFICULTIES, ENDLESS_DIFFICULTY_ORDER } from '../game/content/difficulty'
+import type { EndlessDifficulty } from '../game/content/difficulty'
 import type { ItemId, LoadoutEntry, Rarity, WeaponId } from '../game/types'
 
 interface Props {
+  difficulty: EndlessDifficulty
+  onDifficulty: (difficulty: EndlessDifficulty) => void
   capital: number
   onBegin: (loadout: { weapons: WeaponId[]; items: ItemId[]; trainings: string[] }) => void
   onBack: () => void
@@ -45,7 +49,7 @@ const CATALOG: CatalogCard[] = [
 
 export const ENDLESS_BASE_CAPITAL = 350
 
-export function Loadout({ capital, onBegin, onBack }: Props) {
+export function Loadout({ difficulty, onDifficulty, capital, onBegin, onBack }: Props) {
   const [counts, setCounts] = useState<Record<string, number>>({})
   const spent = useMemo(() => CATALOG.reduce((sum, card) => {
     const count = counts[card.key] ?? 0
@@ -96,8 +100,20 @@ export function Loadout({ capital, onBegin, onBack }: Props) {
       <div className="loadout-wallet"><Feather size={24}/><b>{remaining}</b><span>из {capital} перьев</span></div>
     </header>
     <div className="loadout-toolbar">
-      <span>Слоты оружия: <b>{weaponSlots} / 6</b></span>
-      <span>Повторная покупка оружия повышает его уровень (до 4)</span>
+      <div className="difficulty-picker" role="radiogroup" aria-label="Сложность Уткарубки">
+        {ENDLESS_DIFFICULTY_ORDER.map(id => {
+          const def = ENDLESS_DIFFICULTIES[id]
+          return <button
+            key={id}
+            className={`difficulty-option ${difficulty === id ? 'active' : ''}`}
+            onClick={() => onDifficulty(id)}
+            title={def.tagline}
+          >
+            <b>{def.name}</b><span>{def.capital} перьев</span>
+          </button>
+        })}
+      </div>
+      <span>Слоты оружия: <b>{weaponSlots} / 6</b> · Повторная покупка оружия повышает его уровень (до 4)</span>
     </div>
     <div className="loadout-grid">
       {CATALOG.map(card => {
@@ -105,17 +121,28 @@ export function Loadout({ capital, onBegin, onBack }: Props) {
         const price = card.priceFor(count)
         const affordable = price <= remaining && count < card.maxCount
         const blocked = card.type === 'weapon' && count === 0 && weaponSlots >= 6
+        const isWeapon = card.type === 'weapon'
+        const nextHint = isWeapon
+          ? count === 0
+            ? `Взять: ${price} перьев · повторные покупки поднимут уровень (до 4)`
+            : count >= card.maxCount
+              ? `Максимальный уровень (${card.maxCount})`
+              : `Следующий уровень (${count + 1} из ${card.maxCount}): +${price} перьев`
+          : count >= card.maxCount
+            ? 'Куплено по максимуму'
+            : `Ещё ${card.maxCount - count}: следующий за ${price} перьев`
         return <article className={`shop-card loadout-card ${count > 0 ? 'owned' : ''}`} key={card.key} style={{ '--rarity': RARITY_COLORS[['common', 'good', 'rare', 'epic'].indexOf(card.rarity)] } as React.CSSProperties}>
           <div className="shop-card-top"><span className="offer-type">{card.icon}</span><span className="rarity-label">{({ common: 'Обычное', good: 'Хорошее', rare: 'Редкое', epic: 'Эпическое' } as const)[card.rarity]}</span></div>
-          <h3>{card.name}</h3>
+          <h3>{card.name}{isWeapon && count > 0 && <span className="weapon-level-badge">ур. {count}</span>}</h3>
           <p>{card.description}</p>
           <div className="loadout-controls">
             <button className="button button-secondary loadout-step" onClick={() => change(card, -1)} disabled={count === 0} aria-label={`Убрать ${card.name}`}>−</button>
             <span className="loadout-count">{count > 0 && <Check size={15} />}{count > 0 ? `×${count}` : '—'}</span>
-            <button className="button button-primary loadout-step" onClick={() => change(card, 1)} disabled={!affordable || blocked} aria-label={`Взять ${card.name}`}>
-              {blocked ? 'Нет слота' : <><Feather size={15} />{price}</>}
+            <button className="button button-primary loadout-step" onClick={() => change(card, 1)} disabled={!affordable || blocked} title={nextHint} aria-label={`Взять ${card.name}: ${nextHint}`}>
+              {blocked ? 'Нет слота' : <><Feather size={15} />{isWeapon && count > 0 ? `ур. ${count + 1} · ${price}` : price}</>}
             </button>
           </div>
+          {count > 0 && isWeapon && count < card.maxCount && <p className="next-level-hint">Следующий уровень ({count + 1}): +{price} перьев</p>}
         </article>
       })}
     </div>

@@ -297,6 +297,38 @@
 .loadout-footer .button-primary { min-width: 240px; background: #b8563f; box-shadow: 0 5px 0 #7c3526; color: #ffe9d8; }
 .loadout-footer .button-primary:hover { background: #c9644b; }
 
+/* Difficulty picker on the loadout screen */
+.difficulty-picker { display: inline-flex; gap: 8px; }
+.difficulty-option { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 7px; background: #1b2c23; color: #9a9280; cursor: pointer; transition: border-color .16s ease, background .16s ease; }
+.difficulty-option b { color: #e8dcc3; font-size: 13px; }
+.difficulty-option span { font-size: 11px; }
+.difficulty-option:hover { border-color: #5c6f56; }
+.difficulty-option.active { border-color: var(--yellow); background: #2a3a2a; }
+.difficulty-option.active b { color: var(--yellow); }
+
+/* Weapon level visibility on loadout cards */
+.weapon-level-badge { margin-left: 10px; padding: 2px 8px; border-radius: 999px; background: rgba(245,220,114,.14); border: 1px solid rgba(245,220,114,.4); color: var(--yellow); font-size: 11px; font-weight: 800; letter-spacing: .04em; vertical-align: middle; }
+.next-level-hint { margin: 8px 0 0; color: #9a9280; font-size: 11px; }
+.loadout-step.button-primary { min-width: 92px; }
+
+/* Records board */
+.records-modal { max-height: 86vh; overflow-y: auto; }
+.records-section { margin-top: 18px; }
+.records-section h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--yellow); font-size: 14px; letter-spacing: .08em; text-transform: uppercase; }
+.records-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.record-stat { padding: 10px 12px; border: 1px solid var(--line); border-radius: 7px; background: #1b2c23; }
+.record-stat span { display: flex; align-items: center; gap: 6px; color: #a8b6a6; font-size: 11px; }
+.record-stat b { display: block; margin-top: 4px; color: var(--paper); font-size: 17px; }
+.history-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.history-list li { display: flex; align-items: baseline; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 7px; background: #182620; font-size: 12px; }
+.history-mode { min-width: 170px; color: var(--yellow); font-weight: 700; }
+.history-detail { color: #cfd8cc; flex: 1; }
+.history-date { color: #7d8a7a; font-size: 11px; }
+
+/* Feather-to-fish conversion banner on results */
+.feather-fish-banner { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 14px 0 0; color: #cfe3cf; font-size: 14px; }
+.feather-fish-banner b { color: var(--yellow); }
+
 @media (max-width: 1000px) {
   .meta-grid { grid-template-columns: repeat(2, 1fr); }
   .loadout-grid { grid-template-columns: repeat(3, 1fr); }

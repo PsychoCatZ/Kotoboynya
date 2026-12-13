@@ -52,7 +52,7 @@ function drive(engine: InstanceType<typeof GameEngine>, seconds: number) {
   }
 }
 
-function runMode(mode: 'campaign' | 'endless', seconds: number, immortal = false) {
+function runMode(mode: 'campaign' | 'endless', seconds: number, immortal = false, endlessDifficulty?: 'catostrophe' | 'normal' | 'relax') {
   const snapshots: Snapshot[] = []
   let ended: RunStats | null = null
   const engine = new GameEngine(
@@ -63,6 +63,7 @@ function runMode(mode: 'campaign' | 'endless', seconds: number, immortal = false
       mode,
       meta: EMPTY_META_BONUSES,
       arenaSeed: 424242,
+      endlessDifficulty,
       loadout: mode === 'endless' ? { weapons: ['shotgun' as const, 'claws' as const], items: ['fish' as const], trainings: ['trainDamage'] } : undefined,
     },
     s => { snapshots.push(s) },
@@ -106,8 +107,20 @@ check('endless loadout applied', e.weapons.length >= 2, e.weapons.map(w => w.id)
 check('endless level-ups flowed', e.player.level >= 5, `level ${e.player.level}`)
 
 console.log('=== Endless mortality (stationary dummy) ===')
-const mortal = runMode('endless', 600)
-check('endless can kill the cat', !!mortal.ended && (mortal.ended as unknown as RunStats).mode === 'endless', mortal.ended ? `died at ${(mortal.ended as unknown as RunStats).elapsed.toFixed(0)}s, wave ${(mortal.ended as unknown as RunStats).wave}` : 'survived 10 min without moving')
+const mortal = runMode('endless', 900)
+const normalDeath = mortal.ended ? (mortal.ended as unknown as RunStats).elapsed : 900
+check('endless can kill the cat', !!mortal.ended && (mortal.ended as unknown as RunStats).mode === 'endless', mortal.ended ? `died at ${(mortal.ended as unknown as RunStats).elapsed.toFixed(0)}s, wave ${(mortal.ended as unknown as RunStats).wave}` : 'survived 15 min without moving')
+
+console.log('=== Endless difficulties ===')
+import { ENDLESS_DIFFICULTIES } from '../src/game/content/difficulty'
+check('difficulty capitals', ENDLESS_DIFFICULTIES.catostrophe.capital === 375 && ENDLESS_DIFFICULTIES.normal.capital === 500 && ENDLESS_DIFFICULTIES.relax.capital === 1000, `375 / 500 / 1000`)
+const catastro = runMode('endless', 900, false, 'catostrophe')
+const catastroDeath = catastro.ended ? (catastro.ended as unknown as RunStats).elapsed : 900
+check('catostrophe is deadlier than normal', catastroDeath < normalDeath, `died at ${catastroDeath.toFixed(0)}s vs ${normalDeath.toFixed(0)}s`)
+const relax = runMode('endless', 900, false, 'relax')
+const relaxDeath = relax.ended ? (relax.ended as unknown as RunStats).elapsed : 900
+check('relax outlasts normal (stationary)', relaxDeath > normalDeath * 1.4, `died at ${relaxDeath.toFixed(0)}s vs ${normalDeath.toFixed(0)}s`)
+check('relax escalation rate is slower', relaxDeath === 0 || relax.engine.wave / Math.max(1, relaxDeath) < catastro.engine.wave / Math.max(1, catastroDeath), `relax ${(relax.engine.wave / Math.max(1, relaxDeath)).toFixed(3)} waves/s vs catostrophe ${(catastro.engine.wave / Math.max(1, catastroDeath)).toFixed(3)} waves/s`)
 
 console.log('=== Shop smoke ===')
 // Shop flow is covered by the campaign run: finishWave → generateOffers → buy/reroll

@@ -50,8 +50,9 @@ export function eliteChance(wave: number) {
 }
 
 // Endless mode: difficulty expressed as a continuously growing pseudo-wave.
-export function endlessPseudoWave(elapsed: number) {
-  return 1 + elapsed / 40
+// `rate` = seconds of survival per pseudo-wave unit (per difficulty).
+export function endlessPseudoWave(elapsed: number, rate = 40) {
+  return 1 + elapsed / rate
 }
 
 export function endlessSpawnInterval(pseudoWave: number) {

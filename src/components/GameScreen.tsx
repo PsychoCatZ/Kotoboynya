@@ -4,7 +4,7 @@ import { GameEngine } from '../game/GameEngine'
 import type { StartConfig } from '../game/GameEngine'
 import { GameAudio } from '../game/Audio'
 import { metaBonuses } from '../game/storage'
-import type { MetaState } from '../game/storage'
+import type { MetaState, SavedProgress } from '../game/storage'
 import type { GameMode, Offer, Phase, RunStats, Settings, Snapshot, WeaponId, ItemId } from '../game/types'
 import { HUD } from './HUD'
 import { Shop } from './Shop'
@@ -12,6 +12,7 @@ import { Results } from './Results'
 import { LevelUp } from './LevelUp'
 import { TouchControls } from './TouchControls'
 import type { UpgradeOffer } from '../game/content/upgrades'
+import type { EndlessDifficulty } from '../game/content/difficulty'
 
 const EMPTY_SNAPSHOT: Snapshot = { hp: 100, maxHp: 100, level: 1, xp: 0, xpNext: 24, wave: 1, time: 56, feathers: 0, kills: 0, enemies: 0, weapons: [], bossHp: 0, bossMaxHp: 0, paused: false, fps: 60, mode: 'campaign' }
 
@@ -19,14 +20,16 @@ interface Props {
   mode: GameMode
   settings: Settings
   meta: MetaState
+  progress: SavedProgress
   loadout: { weapons: WeaponId[]; items: ItemId[]; trainings: string[] }
+  endlessDifficulty: EndlessDifficulty
   onSettings: () => void
   onMenu: () => void
   onRestart: () => void
   onRunRecorded: (run: RunStats, level: number) => void
 }
 
-export function GameScreen({ mode, settings, meta, loadout, onSettings, onMenu, onRestart, onRunRecorded }: Props) {
+export function GameScreen({ mode, settings, meta, progress, loadout, endlessDifficulty, onSettings, onMenu, onRestart, onRunRecorded }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const engineRef = useRef<GameEngine>(null)
   const audioRef = useRef<GameAudio>(null)
@@ -53,6 +56,7 @@ export function GameScreen({ mode, settings, meta, loadout, onSettings, onMenu, 
     const start: StartConfig = {
       mode,
       meta: metaBonuses(meta.talents),
+      endlessDifficulty: mode === 'endless' ? endlessDifficulty : undefined,
       loadout: mode === 'endless' ? loadout : undefined,
     }
     const engine = new GameEngine(canvasRef.current, audio, settings, start, setSnapshot, levelOffers => {
@@ -127,13 +131,13 @@ export function GameScreen({ mode, settings, meta, loadout, onSettings, onMenu, 
 
   return <main className="game-screen">
     <div className="canvas-wrap"><canvas ref={canvasRef} aria-label="Арена боя. Двигайся WASD, стрелками, зажатой левой кнопкой мыши или джойстиком. Оружие целивается и стреляет само."/><div className="canvas-scanlines"/></div>
-    <HUD snapshot={snapshot} onPause={() => engineRef.current?.togglePause()}/>
+    <HUD snapshot={snapshot} difficulty={mode === 'endless' ? endlessDifficulty : undefined} onPause={() => engineRef.current?.togglePause()}/>
     {phase === 'playing' && !snapshot.paused && <TouchControls onVector={(x, y) => engineRef.current?.setTouchVector(x, y)}/>}
     {phase === 'playing' && snapshot.paused && <div className="modal-backdrop pause-backdrop"><section className="modal pause-modal"><p className="overline">{mode === 'endless' ? 'УТКАРУБКА' : 'ВОЛНА НА ПАУЗЕ'}</p><h2>Пауза</h2><p>Утки подождут. Но недолго.</p><button className="button button-primary button-full" onClick={resume}><Play size={19} fill="currentColor"/> Продолжить</button><button className="button button-secondary button-full" onClick={onSettings}><SettingsIcon size={19}/> Настройки</button><button className="button button-secondary button-full" onClick={onRestart}><RotateCcw size={19}/> Начать заново</button><button className="button button-quiet button-full" onClick={onMenu}><Home size={19}/> В главное меню</button></section></div>}
     {phase === 'levelUp' && <LevelUp level={snapshot.level} offers={levelOffers} onChoose={chooseUpgrade}/>}
     {phase === 'waveEnd' && <div className="wave-end overlay-screen"><div className="wave-end-card"><p className="overline">ПОЛЕ ВРЕМЕННО ОЧИЩЕНО</p><h2>Волна {snapshot.wave} пережита</h2><p>Оставшиеся перья собраны автоматически.<br/>Кот сделал вид, что всё шло по плану.</p><div className="wave-summary"><span><Skull size={19}/><b>{snapshot.kills}</b> уток</span><span><Feather size={19}/><b>{snapshot.feathers}</b> перьев</span></div><button className="button button-primary" onClick={() => setPhase('shop')}>В арсенал <ArrowRight size={20}/></button><small>ENTER — тоже работает</small></div></div>}
     {shopOpen && <Shop wave={snapshot.wave} feathers={snapshot.feathers} offers={offers} rerollCost={rerollCost} run={run ?? { kills: snapshot.kills, damage: 0, taken: 0, feathers: snapshot.feathers, elapsed: 0, wave: snapshot.wave, victory: false, mode }} onBuy={buy} onReroll={reroll} onNext={next}/>}
-    {phase === 'results' && run && <Results run={run} level={snapshot.level} favoriteWeapon={favorite} onRestart={onRestart} onMenu={onMenu}/>}
+    {phase === 'results' && run && <Results run={run} level={snapshot.level} favoriteWeapon={favorite} progress={progress} difficulty={endlessDifficulty} onRestart={onRestart} onMenu={onMenu}/>}
     {phase === 'playing' && !snapshot.paused && snapshot.wave === 1 && snapshot.time > 50 && mode === 'campaign' && <div className="controls-toast"><span className="keyboard-control-hint"><b>WASD</b> или <b>стрелки</b> — двигаться · <b>ЛКМ</b> — бежать за курсором · оружие целится само</span><span className="touch-control-hint"><b>ДЖОЙСТИК</b> — двигаться · оружие целится само</span></div>}
   </main>
 }

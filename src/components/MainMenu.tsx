@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { Play, Settings, LogOut, Feather, Skull, Trophy, X, Swords, Fish, Timer, ChevronUp } from 'lucide-react'
+import { Play, Settings, LogOut, Feather, Skull, Trophy, X, Swords, Fish, Timer, ChevronUp, ScrollText, Clock, Crown } from 'lucide-react'
 import { MenuArt } from './MenuArt'
 import { META_TALENTS, talentPrice } from '../game/content/meta'
+import { ENDLESS_DIFFICULTIES, ENDLESS_DIFFICULTY_ORDER } from '../game/content/difficulty'
+import type { EndlessDifficulty } from '../game/content/difficulty'
 import { saveProgress } from '../game/storage'
 import type { SavedProgress } from '../game/storage'
 
@@ -22,6 +24,7 @@ function formatTime(seconds: number) {
 
 export function MainMenu({ progress, onPlay, onEndless, onSettings, onExit, exitOpen, onCloseExit }: Props) {
   const [talentsOpen, setTalentsOpen] = useState(false)
+  const [recordsOpen, setRecordsOpen] = useState(false)
   const isDesktop = window.kotoboynyaDesktop?.isDesktop === true
   const campaign = progress.campaign
   const endless = progress.endless
@@ -29,7 +32,7 @@ export function MainMenu({ progress, onPlay, onEndless, onSettings, onExit, exit
   return (
     <main className="main-menu">
       <div className="menu-grain" />
-      <header className="menu-topbar"><span><Feather size={17} /> СЕРЬЁЗНАЯ ИГРА ПРО НЕСЕРЬЁЗНУЮ УГРОЗУ</span><span>ВЕРСИЯ 0.6 / ЛОКАЛЬНЫЙ ЗАБЕГ</span></header>
+      <header className="menu-topbar"><span><Feather size={17} /> СЕРЬЁЗНАЯ ИГРА ПРО НЕСЕРЬЁЗНУЮ УГРОЗУ</span><span>ВЕРСИЯ 0.7 / ЛОКАЛЬНЫЙ ЗАБЕГ</span></header>
       <section className="menu-content">
         <div className="menu-copy">
           <div className="title-mark"><span /> УТИНЫЙ ВОПРОС</div>
@@ -40,6 +43,7 @@ export function MainMenu({ progress, onPlay, onEndless, onSettings, onExit, exit
             <button className="button button-endless" onClick={onEndless}><Swords size={21}/><span>Уткарубка — бесконечная мясорубка</span></button>
             <div className="menu-secondary">
               <button className="button button-secondary" onClick={() => setTalentsOpen(true)}><ChevronUp size={19}/> Таланты <b className="fish-count"><Fish size={14}/>{progress.meta.fish}</b></button>
+              <button className="button button-secondary" onClick={() => setRecordsOpen(true)}><ScrollText size={19}/> Рекорды</button>
               <button className="button button-secondary" onClick={onSettings}><Settings size={19}/> Настройки</button>
               <button className="button button-quiet" onClick={onExit}><LogOut size={19}/> Выход</button>
             </div>
@@ -47,13 +51,14 @@ export function MainMenu({ progress, onPlay, onEndless, onSettings, onExit, exit
           <div className="menu-stats">
             <span><Skull size={16}/><b>{campaign.totalKills.toLocaleString('ru-RU')}</b> уток в кампании</span>
             <span><Trophy size={16}/><b>{campaign.maxWave}</b> лучшая волна</span>
-            <span><Timer size={16}/><b>{formatTime(endless.bestTime)}</b> в Уткарубке</span>
+            <span><Timer size={16}/><b>{formatTime(endless.normal.bestTime)}</b> в Уткарубке</span>
           </div>
         </div>
         <div className="menu-visual"><MenuArt/><div className="menu-quote">«Причины конфликта<br/>не имеют значения»</div></div>
       </section>
       <footer className="menu-footer"><span><b>WASD</b> / <b>СТРЕЛКИ</b> / <b>МЫШЬ (ЛКМ)</b> / <b>ДЖОЙСТИК</b> — ДВИЖЕНИЕ</span><span>ОРУЖИЕ СТРЕЛЯЕТ САМО</span><span><b>ESC</b> — ПАУЗА</span></footer>
       {talentsOpen && <MetaPanel progress={progress} onClose={() => setTalentsOpen(false)} />}
+      {recordsOpen && <RecordsPanel progress={progress} onClose={() => setRecordsOpen(false)} />}
       {exitOpen && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onCloseExit() }}><section className="modal exit-modal" role="dialog" aria-modal="true" aria-label="Выход из игры"><button className="icon-button modal-close" onClick={onCloseExit} aria-label="Закрыть"><X size={22}/></button><LogOut size={38}/><h2>Уже уходишь?</h2><p>{isDesktop ? 'Можно закрыть игру и продолжить войну с утками позже. Общая статистика уже сохранена.' : 'Браузер не даёт игре закрыть вкладку самостоятельно. Просто закрой её — утки никуда не денутся.'}</p>{isDesktop && <button className="button button-primary button-full" onClick={() => window.kotoboynyaDesktop?.exit()}>Выйти из игры</button>}<button className={`button ${isDesktop ? 'button-secondary' : 'button-primary'} button-full`} onClick={onCloseExit}>Остаться и разобраться</button></section></div>}
     </main>
   )
@@ -101,4 +106,71 @@ function MetaPanel({ progress, onClose }: { progress: SavedProgress; onClose: ()
       </section>
     </div>
   )
+}
+
+function RecordsPanel({ progress, onClose }: { progress: SavedProgress; onClose: () => void }) {
+  const campaign = progress.campaign
+  return (
+    <div className="modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+      <section className="modal records-modal" role="dialog" aria-modal="true" aria-labelledby="records-title">
+        <button className="icon-button modal-close" onClick={onClose} aria-label="Закрыть"><X size={22} /></button>
+        <p className="overline">ЛИЧНОЕ ДЕЛО КОТА</p>
+        <h2 id="records-title">Доска рекордов</h2>
+        <p className="meta-subtitle">Всё сохраняется локально. Утки рекордов не признают.</p>
+
+        <div className="records-section">
+          <h3><Crown size={16} /> Кампания</h3>
+          <div className="records-grid">
+            <RecordStat icon={<Trophy size={15}/>} label="Лучшая волна" value={`${campaign.maxWave} / 20`} />
+            <RecordStat icon={<Skull size={15}/>} label="Уток за забег" value={campaign.bestKills.toLocaleString('ru-RU')} />
+            <RecordStat icon={<Clock size={15}/>} label="Побед" value={String(campaign.victories)} />
+            <RecordStat icon={<Swords size={15}/>} label="Всего уток" value={campaign.totalKills.toLocaleString('ru-RU')} />
+            <RecordStat icon={<ScrollText size={15}/>} label="Забегов" value={String(campaign.runs)} />
+          </div>
+        </div>
+
+        {ENDLESS_DIFFICULTY_ORDER.map(id => {
+          const def = ENDLESS_DIFFICULTIES[id]
+          const r = progress.endless[id as EndlessDifficulty]
+          return (
+            <div className="records-section" key={id}>
+              <h3><Swords size={16} /> Уткарубка · {def.name}</h3>
+              <div className="records-grid">
+                <RecordStat icon={<Timer size={15}/>} label="Рекорд времени" value={formatTime(r.bestTime)} />
+                <RecordStat icon={<Skull size={15}/>} label="Уток за забег" value={r.bestKills.toLocaleString('ru-RU')} />
+                <RecordStat icon={<ChevronUp size={15}/>} label="Лучший уровень" value={String(r.bestLevel)} />
+                <RecordStat icon={<Swords size={15}/>} label="Всего уток" value={r.totalKills.toLocaleString('ru-RU')} />
+                <RecordStat icon={<ScrollText size={15}/>} label="Забегов" value={String(r.runs)} />
+              </div>
+            </div>
+          )
+        })}
+
+        {progress.history.length > 0 && (
+          <div className="records-section">
+            <h3><ScrollText size={16} /> Последние забеги</h3>
+            <ul className="history-list">
+              {progress.history.map((entry, index) => (
+                <li key={index}>
+                  <span className="history-mode">{entry.mode === 'endless' ? `Уткарубка${entry.difficulty ? ` · ${ENDLESS_DIFFICULTIES[entry.difficulty].name}` : ''}` : 'Кампания'}</span>
+                  <span className="history-detail">
+                    {entry.mode === 'endless'
+                      ? `${formatTime(entry.elapsed)} · ${entry.kills} уток · ур. ${entry.level}`
+                      : entry.victory ? `Победа, волна 20 · ${entry.kills} уток` : `Волна ${entry.wave}/20 · ${entry.kills} уток`}
+                  </span>
+                  <span className="history-date">{new Date(entry.date).toLocaleDateString('ru-RU')}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <button className="button button-secondary button-full meta-done" onClick={onClose}>Готово</button>
+      </section>
+    </div>
+  )
+}
+
+function RecordStat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+  return <div className="record-stat"><span>{icon}{label}</span><b>{value}</b></div>
 }

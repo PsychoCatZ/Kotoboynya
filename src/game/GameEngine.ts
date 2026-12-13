@@ -6,6 +6,8 @@ import { Renderer } from './Renderer'
 import { ENEMIES, eliteChance, endlessCap, endlessPseudoWave, endlessSpawnInterval, enemyCap, isEndlessBossDue, pickEnemy, spawnInterval, waveDuration } from './content/enemies'
 import { ARENA_ORDER, generateArena } from './content/arenas'
 import type { ArenaId, DecorItem } from './content/arenas'
+import { ENDLESS_DIFFICULTIES } from './content/difficulty'
+import type { EndlessDifficulty, EndlessDifficultyDef } from './content/difficulty'
 import { BASE_STATS, ITEMS } from './content/items'
 import { TRAINING_MAP } from './content/trainings'
 import { rollUpgrades, UPGRADES } from './content/upgrades'
@@ -22,6 +24,7 @@ export interface StartConfig {
   arenaId?: ArenaId
   arenaSeed?: number
   meta: MetaBonuses
+  endlessDifficulty?: EndlessDifficulty
   loadout?: { weapons: WeaponId[]; items: ItemId[]; trainings: string[] }
 }
 
@@ -54,6 +57,7 @@ export class GameEngine {
   readonly arenaId: ArenaId
   readonly arenaSeed: number
   readonly mode: GameMode
+  readonly endlessDiff: EndlessDifficultyDef
   viewW = 1280
   viewH = BASE_HEIGHT
   wave = 1
@@ -106,6 +110,7 @@ export class GameEngine {
     this.audio = audio
     this.settings = settings
     this.mode = start.mode
+    this.endlessDiff = ENDLESS_DIFFICULTIES[start.endlessDifficulty ?? 'normal']
     this.arenaId = start.arenaId ?? ARENA_ORDER[Math.floor(Math.random() * ARENA_ORDER.length)]
     this.arenaSeed = start.arenaSeed ?? Math.floor(Math.random() * 2 ** 31)
     const arena = generateArena(this.arenaId, this.arenaSeed)
@@ -130,7 +135,7 @@ export class GameEngine {
     this.applyLoadout(start.loadout)
     this.cameraX = this.player.x
     this.cameraY = this.player.y
-    this.run = { kills: 0, damage: 0, taken: 0, feathers: 0, elapsed: 0, wave: 1, victory: false, mode: this.mode }
+    this.run = { kills: 0, damage: 0, taken: 0, feathers: 0, elapsed: 0, wave: 1, victory: false, mode: this.mode, difficulty: this.mode === 'endless' ? this.endlessDiff.id : undefined }
     this.timeLeft = this.mode === 'endless' ? 0 : waveDuration(1)
     this.input = new Input(canvas)
     this.input.onPause = () => { if (!this.ended && this.acceptPause) this.paused = !this.paused; this.emitSnapshot() }
@@ -206,13 +211,13 @@ export class GameEngine {
   private update(dt: number) {
     this.run.elapsed += dt
     if (this.mode === 'endless') {
-      const pseudo = endlessPseudoWave(this.run.elapsed)
+      const pseudo = endlessPseudoWave(this.run.elapsed, this.endlessDiff.pseudoWaveRate)
       this.wave = Math.floor(pseudo)
       this.run.wave = this.wave
       this.spawnCd -= dt
       if (this.spawnCd <= 0) {
         this.spawnEndlessEnemy(pseudo)
-        this.spawnCd = endlessSpawnInterval(pseudo)
+        this.spawnCd = endlessSpawnInterval(pseudo) * this.endlessDiff.spawnMul
       }
     } else {
       if (this.wave !== 20) {
@@ -310,7 +315,7 @@ export class GameEngine {
   }
 
   private spawnEndlessEnemy(pseudo: number) {
-    const cap = endlessCap(pseudo)
+    const cap = Math.min(230, endlessCap(pseudo) * this.endlessDiff.capMul)
     let count = 0
     for (const e of this.enemies) if (e.active) count++
     if (count >= cap) return
@@ -327,7 +332,7 @@ export class GameEngine {
     if (!e) return
     const def = ENEMIES[kind]
     const angle = Math.random() * Math.PI * 2
-    const pseudoScale = this.mode === 'endless' ? endlessPseudoWave(this.run.elapsed) : 0
+    const pseudoScale = this.mode === 'endless' ? endlessPseudoWave(this.run.elapsed, this.endlessDiff.pseudoWaveRate) : 0
     const effectiveWave = this.mode === 'endless' ? pseudoScale : this.wave
     const distance = kind === 'boss' ? 430 : 590 + Math.random() * 170
     let sx = x ?? Math.max(50, Math.min(ARENA_W - 50, this.player.x + Math.cos(angle) * distance))
@@ -341,9 +346,10 @@ export class GameEngine {
     e.vx = 0; e.vy = 0; e.r = def.radius * (elite && kind !== 'boss' ? 1.16 : 1)
     const waveScale = 1 + (effectiveWave - 1) * 0.105
     const bossExtra = kind === 'boss' && this.mode === 'endless' ? 1 + this.bossesSpawned * 0.75 : 1
-    e.maxHp = def.hp * (kind === 'boss' ? bossExtra : waveScale) * (elite && kind !== 'boss' ? 2.4 : 1); e.hp = e.maxHp
+    const diffHp = this.mode === 'endless' ? this.endlessDiff.hpMul : 1
+    e.maxHp = def.hp * diffHp * (kind === 'boss' ? bossExtra : waveScale) * (elite && kind !== 'boss' ? 2.4 : 1); e.hp = e.maxHp
     e.speed = def.speed * (1 + Math.min(0.24, effectiveWave * 0.009)) * (elite && kind !== 'boss' ? 1.08 : 1)
-    e.damage = def.damage * (1 + effectiveWave * 0.025)
+    e.damage = def.damage * (this.mode === 'endless' ? this.endlessDiff.damageMul : 1) * (1 + effectiveWave * 0.025)
     e.armor = def.armor + (elite && kind !== 'boss' ? 2 : 0)
     e.reward = def.reward * (elite && kind !== 'boss' ? 3 : 1); e.xp = def.xp * (elite ? 2 : 1)
     e.hitFlash = 0; e.attackCd = 0.5 + Math.random(); e.state = 0; e.stateTime = 0

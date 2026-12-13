@@ -83,6 +83,7 @@ export interface RunStats {
   kills: number; damage: number; taken: number; feathers: number
   elapsed: number; wave: number; victory: boolean
   mode: GameMode
+  difficulty?: import('./content/difficulty').EndlessDifficulty
 }
 
 export interface Snapshot {
