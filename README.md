@@ -96,3 +96,5 @@ npx esbuild scripts/engine-smoke.ts --bundle --platform=node --format=esm --outf
 ## Лицензия
 
 Исходный код распространяется по [лицензии MIT](LICENSE). Copyright (c) 2026 PsychoCatZ.
+
+Автор оригинальной игры и идеи — PsychoCatZ. Версия 1.0 (прокачка в три слоя, режим «Уткарубка», шесть арен, управление мышью, доска рекордов) реализована командой Mistral Vibe по направлению PsychoCatZ. Подробности — в [истории изменений](CHANGELOG.md).

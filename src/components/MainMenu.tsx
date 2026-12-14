@@ -32,7 +32,7 @@ export function MainMenu({ progress, onPlay, onEndless, onSettings, onExit, exit
   return (
     <main className="main-menu">
       <div className="menu-grain" />
-      <header className="menu-topbar"><span><Feather size={17} /> СЕРЬЁЗНАЯ ИГРА ПРО НЕСЕРЬЁЗНУЮ УГРОЗУ</span><span>ВЕРСИЯ 0.7 / ЛОКАЛЬНЫЙ ЗАБЕГ</span></header>
+      <header className="menu-topbar"><span><Feather size={17} /> СЕРЬЁЗНАЯ ИГРА ПРО НЕСЕРЬЁЗНУЮ УГРОЗУ</span><span>ВЕРСИЯ 1.0 / ЛОКАЛЬНЫЙ ЗАБЕГ</span></header>
       <section className="menu-content">
         <div className="menu-copy">
           <div className="title-mark"><span /> УТИНЫЙ ВОПРОС</div>
