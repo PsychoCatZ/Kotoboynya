@@ -12,6 +12,10 @@ import { BASE_STATS, ITEMS } from './content/items'
 import { TRAINING_MAP } from './content/trainings'
 import { rollUpgrades, UPGRADES } from './content/upgrades'
 import type { UpgradeOffer } from './content/upgrades'
+import { RELIC_MAP, rollRelics } from './content/relics'
+import type { RelicOffer } from './content/relics'
+import { WEATHERS, weatherForArena } from './content/weather'
+import type { WeatherType } from './content/weather'
 import { WEAPONS } from './content/weapons'
 import type { MetaBonuses } from './content/meta'
 import type { Decal, Enemy, Feather, GameMode, ItemId, Obstacle, Offer, Particle, Player, Projectile, RunStats, Settings, Snapshot, WeaponId, WeaponState } from './types'
@@ -56,6 +60,9 @@ export class GameEngine {
   readonly decorForRender: DecorItem[]
   readonly arenaId: ArenaId
   readonly arenaSeed: number
+  weather: WeatherType = 'clear'
+  private weatherArena: WeatherType | null = null
+  private weatherTimeLeft = 0
   readonly mode: GameMode
   readonly endlessDiff: EndlessDifficultyDef
   viewW = 1280
@@ -114,6 +121,8 @@ export class GameEngine {
     this.arenaId = start.arenaId ?? ARENA_ORDER[Math.floor(Math.random() * ARENA_ORDER.length)]
     this.arenaSeed = start.arenaSeed ?? Math.floor(Math.random() * 2 ** 31)
     const arena = generateArena(this.arenaId, this.arenaSeed)
+    this.weatherArena = weatherForArena(this.arenaId)
+    if (this.weatherArena) this.weatherTimeLeft = 15 + Math.random() * 10
     this.obstacles = arena.obstacles
     this.arenaDecor = arena.decor
     this.decorForRender = arena.decor
@@ -210,6 +219,7 @@ export class GameEngine {
 
   private update(dt: number) {
     this.run.elapsed += dt
+    this.updateWeather(dt)
     if (this.mode === 'endless') {
       const pseudo = endlessPseudoWave(this.run.elapsed, this.endlessDiff.pseudoWaveRate)
       this.wave = Math.floor(pseudo)
@@ -248,9 +258,25 @@ export class GameEngine {
     this.shake = Math.max(0, this.shake - dt * 15)
   }
 
+  private updateWeather(dt: number) {
+    if (!this.weatherArena) return
+    this.weatherTimeLeft -= dt
+    if (this.weatherTimeLeft > 0) return
+    if (this.weather === 'clear') {
+      this.weather = this.weatherArena
+      this.weatherTimeLeft = 14 + Math.random() * 8
+      this.addText(this.player.x, this.player.y - 120, WEATHERS[this.weather].name.toUpperCase(), '#cfe3ff', 24)
+    } else {
+      this.weather = 'clear'
+      this.weatherTimeLeft = 18 + Math.random() * 12
+    }
+    this.audio.tone('wave')
+    this.emitSnapshot()
+  }
+
   private updatePlayer(dt: number) {
     const axis = this.mouseAxis() ?? this.input.axis()
-    const speed = this.player.stats.speed
+    const speed = this.player.stats.speed * WEATHERS[this.weather].playerSpeedMul
     this.player.vx += (axis.x * speed - this.player.vx) * Math.min(1, dt * 14)
     this.player.vy += (axis.y * speed - this.player.vy) * Math.min(1, dt * 14)
     const nextX = this.player.x + this.player.vx * dt
@@ -372,7 +398,7 @@ export class GameEngine {
     const dist = Math.hypot(dx, dy) || 1
     const nx = dx / dist, ny = dy / dist
     e.angle = Math.atan2(dy, dx)
-    const slowed = this.inBush(e.x, e.y) ? 0.62 : 1
+    const slowed = (this.inBush(e.x, e.y) ? 0.62 : 1) * WEATHERS[this.weather].enemySpeedMul
     if (e.kind === 'boss') { this.updateBoss(e, dt, dist, nx, ny); this.bossHp = e.hp; return }
     if (e.kind === 'shooter') {
       const direction = dist > 360 ? 1 : dist < 250 ? -0.8 : 0
@@ -612,6 +638,21 @@ export class GameEngine {
 
   get takenUpgradeIds(): Record<string, number> { return { ...this.takenUpgrades } }
 
+  // Campaign relic draft: one free pick of three after waves 5, 10 and 15.
+  takenRelics: string[] = []
+  relicDue() { return this.mode === 'campaign' && !this.ended && this.wave > 0 && this.wave % 5 === 0 && this.wave < 20 }
+  rollRelics(): RelicOffer[] { return rollRelics(this.takenRelics, 3, this.wave) }
+  applyRelic(id: string) {
+    const relic = RELIC_MAP[id]
+    if (!relic || this.takenRelics.includes(id)) return false
+    relic.apply(this.player)
+    this.player.hp = Math.min(this.player.hp, this.player.stats.maxHp)
+    this.takenRelics.push(id)
+    this.addText(this.player.x, this.player.y - 90, relic.name.toUpperCase(), '#f5dc72', 22)
+    this.audio.tone('buy'); this.emitSnapshot()
+    return true
+  }
+
   private dropFeather(x: number, y: number, value: number) {
     const f = this.feathers.find(item => !item.active)
     if (!f) { this.feathersCount += value; this.run.feathers += value; return }
@@ -621,7 +662,7 @@ export class GameEngine {
   }
 
   private updateFeathers(dt: number) {
-    const radius = this.player.stats.pickup
+    const radius = this.player.stats.pickup * WEATHERS[this.weather].pickupMul
     for (const f of this.feathers) {
       if (!f.active) continue
       f.life -= dt; f.phase += dt * 4
@@ -777,7 +818,7 @@ export class GameEngine {
       wave: this.wave, time: this.mode === 'endless' ? this.run.elapsed : this.timeLeft,
       feathers: this.feathersCount, kills: this.run.kills, enemies: this.enemies.filter(e => e.active).length,
       weapons: this.weapons.map(w => ({ ...w })), bossHp: this.bossHp, bossMaxHp: this.bossMaxHp,
-      paused: this.paused, fps: this.fps, mode: this.mode,
+      paused: this.paused, fps: this.fps, mode: this.mode, weather: this.weather,
     })
   }
 

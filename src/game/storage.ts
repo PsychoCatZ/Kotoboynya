@@ -1,4 +1,4 @@
-import type { GameMode, Settings } from './types'
+import type { GameMode, Settings, WeaponId, ItemId } from './types'
 import { EMPTY_META_BONUSES, META_TALENTS } from './content/meta'
 import type { MetaBonuses } from './content/meta'
 import { ENDLESS_DIFFICULTIES } from './content/difficulty'
@@ -159,4 +159,25 @@ export function metaReward(mode: GameMode, kills: number, wave: number, victory:
 // Collected feathers convert into bonus fish at the end of an endless run.
 export function featherReward(feathers: number, difficulty: EndlessDifficulty) {
   return Math.floor(feathers / ENDLESS_DIFFICULTIES[difficulty].feathersPerFish)
+}
+
+// Saved Уткарубка build presets (three slots), kept in localStorage.
+export interface LoadoutPreset {
+  weapons: WeaponId[]
+  items: ItemId[]
+  trainings: string[]
+}
+
+const LOADOUTS_KEY = 'kotoboynya.loadouts.v1'
+
+export function loadLoadoutPresets(): (LoadoutPreset | null)[] {
+  const raw = readJson<(LoadoutPreset | null)[]>(LOADOUTS_KEY)
+  return [0, 1, 2].map(i => raw?.[i] ?? null)
+}
+
+export function saveLoadoutPreset(slot: number, preset: LoadoutPreset) {
+  if (slot < 0 || slot > 2) return
+  const next = loadLoadoutPresets()
+  next[slot] = preset
+  writeJson(LOADOUTS_KEY, next)
 }

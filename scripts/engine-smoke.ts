@@ -34,6 +34,16 @@ const canvas: any = {
   createBiquadFilter() { return { type: '', frequency: { value: 0 }, connect: noop } }
 }
 
+// Deterministic randomness: the engine and tests share one seeded stream,
+// so mortality/escalation checks are reproducible between runs.
+let smokeSeed = 123456789
+Math.random = () => {
+  smokeSeed |= 0; smokeSeed = smokeSeed + 0x6D2B79F5 | 0
+  let t = Math.imul(smokeSeed ^ smokeSeed >>> 15, 1 | smokeSeed)
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t
+  return ((t ^ t >>> 14) >>> 0) / 4294967296
+}
+
 const { GameEngine } = await import('../src/game/GameEngine')
 const { GameAudio } = await import('../src/game/Audio')
 import type { Settings, Snapshot, RunStats } from '../src/game/types'
@@ -52,7 +62,7 @@ function drive(engine: InstanceType<typeof GameEngine>, seconds: number) {
   }
 }
 
-function runMode(mode: 'campaign' | 'endless', seconds: number, immortal = false, endlessDifficulty?: 'catostrophe' | 'normal' | 'relax') {
+function runMode(mode: 'campaign' | 'endless', seconds: number, immortal = false, endlessDifficulty?: 'catostrophe' | 'normal' | 'relax', arenaId?: 'yard' | 'forest' | 'wasteland' | 'dacha' | 'desert' | 'winter') {
   const snapshots: Snapshot[] = []
   let ended: RunStats | null = null
   const engine = new GameEngine(
@@ -63,6 +73,7 @@ function runMode(mode: 'campaign' | 'endless', seconds: number, immortal = false
       mode,
       meta: EMPTY_META_BONUSES,
       arenaSeed: 424242,
+      arenaId,
       endlessDifficulty,
       loadout: mode === 'endless' ? { weapons: ['shotgun' as const, 'claws' as const], items: ['fish' as const], trainings: ['trainDamage'] } : undefined,
     },
@@ -95,6 +106,24 @@ check('renderer drew frames without throwing', camp.snapshots.length > 100, `${c
 check('level-up system fired', c.player.level > 1, `level ${c.player.level}, taken: ${Object.keys(c.takenUpgradeIds).join(',') || 'none'}`)
 check('no premature run end', !camp.ended || (camp.ended as unknown as RunStats).elapsed > 20, camp.ended ? `ended at ${(camp.ended as unknown as RunStats).elapsed.toFixed(0)}s` : 'still running')
 check('player took or dealt damage', c.run.damage > 0, `${Math.round(c.run.damage)} dealt`)
+
+console.log('=== Relics ===')
+const relicEngine = camp.engine
+relicEngine.wave = 5
+check('relic draft due after wave 5', relicEngine.relicDue())
+const drafted = relicEngine.rollRelics()
+check('relic draft has 3 offers', drafted.length === 3, drafted.map(o => o.name).join(', '))
+relicEngine.applyRelic(drafted[0].id)
+check('relic applied', relicEngine.takenRelics.length === 1 && relicEngine.takenRelics[0] === drafted[0].id)
+check('relic cannot repeat', !relicEngine.applyRelic(drafted[0].id))
+relicEngine.wave = 20
+check('no relic draft on final wave', !relicEngine.relicDue())
+
+console.log('=== Weather ===')
+const winter = runMode('campaign', 70, false, undefined, 'winter')
+check('winter brings snow', winter.snapshots.some(s => s.weather === 'snow'), `${winter.snapshots.filter(s => s.weather === 'snow').length} snow snapshots`)
+const yard = runMode('campaign', 40, false, undefined, 'yard')
+check('yard stays calm', yard.snapshots.every(s => s.weather === 'clear'))
 
 console.log('=== Endless smoke (7 min, immortal dummy) ===')
 const inf = runMode('endless', 420, true)

@@ -38,6 +38,7 @@ export class Renderer {
     this.drawWeapons()
     for (const p of g.particles) if (p.active && this.visible(p.x, p.y, 80)) this.drawParticle(p)
     ctx.restore()
+    this.drawWeather()
     const vignette = ctx.createRadialGradient(W / 2, H / 2, 250, W / 2, H / 2, 760)
     vignette.addColorStop(0, 'rgba(9,18,15,0)')
     vignette.addColorStop(1, palette.vignette)
@@ -47,6 +48,32 @@ export class Renderer {
   private visible(x: number, y: number, pad: number) {
     const g = this.game
     return Math.abs(x - g.cameraX) < g.viewW / 2 + pad && Math.abs(y - g.cameraY) < g.viewH / 2 + pad
+  }
+
+  // Screen-space weather overlay: falling snow or wind-blown sand streaks.
+  private drawWeather() {
+    const g = this.game
+    if (g.weather === 'clear') return
+    const ctx = this.ctx, W = g.viewW, H = g.viewH, t = g.run.elapsed
+    if (g.weather === 'snow') {
+      ctx.fillStyle = 'rgba(200,220,240,.07)'; ctx.fillRect(0, 0, W, H)
+      ctx.fillStyle = 'rgba(230,242,255,.8)'
+      for (let i = 0; i < 90; i++) {
+        const speed = 40 + (i % 7) * 18
+        const x = ((i * 137.5 + t * (12 + (i % 5) * 6)) % (W + 40)) - 20
+        const y = ((i * 89.3 + t * speed) % (H + 20)) - 10
+        ctx.beginPath(); ctx.arc(x, y, 1.2 + (i % 4) * 0.7, 0, Math.PI * 2); ctx.fill()
+      }
+    } else {
+      ctx.fillStyle = 'rgba(200,160,90,.1)'; ctx.fillRect(0, 0, W, H)
+      ctx.strokeStyle = 'rgba(235,205,145,.35)'; ctx.lineWidth = 2
+      for (let i = 0; i < 40; i++) {
+        const y = (i * 53.7) % H
+        const x = ((i * 211.3 + t * (500 + (i % 6) * 120)) % (W + 200)) - 100
+        const len = 40 + (i % 5) * 30
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y + 6); ctx.stroke()
+      }
+    }
   }
 
   private drawArena() {

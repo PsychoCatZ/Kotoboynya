@@ -6,7 +6,9 @@ import { TRAININGS } from '../game/content/trainings'
 import { RARITY_COLORS } from '../game/content/weapons'
 import { ENDLESS_DIFFICULTIES, ENDLESS_DIFFICULTY_ORDER } from '../game/content/difficulty'
 import type { EndlessDifficulty } from '../game/content/difficulty'
-import type { ItemId, LoadoutEntry, Rarity, WeaponId } from '../game/types'
+import { loadLoadoutPresets, saveLoadoutPreset } from '../game/storage'
+import type { LoadoutPreset } from '../game/storage'
+import type { ItemId, Rarity, WeaponId } from '../game/types'
 
 interface Props {
   difficulty: EndlessDifficulty
@@ -51,6 +53,7 @@ export const ENDLESS_BASE_CAPITAL = 350
 
 export function Loadout({ difficulty, onDifficulty, capital, onBegin, onBack }: Props) {
   const [counts, setCounts] = useState<Record<string, number>>({})
+  const [presets, setPresets] = useState<(LoadoutPreset | null)[]>(loadLoadoutPresets)
   const spent = useMemo(() => CATALOG.reduce((sum, card) => {
     const count = counts[card.key] ?? 0
     let total = 0
@@ -72,22 +75,39 @@ export function Loadout({ difficulty, onDifficulty, capital, onBegin, onBack }: 
     setCounts(previous => ({ ...previous, [card.key]: next }))
   }
 
-  const begin = () => {
+  const buildLoadout = (): LoadoutPreset => {
     const weapons: WeaponId[] = []
     const items: ItemId[] = []
     const trainings: string[] = []
-    const entries: LoadoutEntry[] = []
     for (const card of CATALOG) {
       const count = counts[card.key] ?? 0
       if (!count) continue
-      entries.push({ type: card.type, id: card.id, count })
       for (let i = 0; i < count; i++) {
         if (card.type === 'weapon') weapons.push(card.id as WeaponId)
         else if (card.type === 'item') items.push(card.id as ItemId)
         else trainings.push(card.id)
       }
     }
-    onBegin({ weapons, items, trainings })
+    return { weapons, items, trainings }
+  }
+
+  const savePreset = (slot: number) => {
+    saveLoadoutPreset(slot, buildLoadout())
+    setPresets(loadLoadoutPresets())
+  }
+
+  const applyPreset = (slot: number) => {
+    const preset = presets[slot]
+    if (!preset) return
+    const next: Record<string, number> = {}
+    for (const id of preset.weapons) next[`weapon-${id}`] = (next[`weapon-${id}`] ?? 0) + 1
+    for (const id of preset.items) next[`item-${id}`] = (next[`item-${id}`] ?? 0) + 1
+    for (const id of preset.trainings) next[`stat-${id}`] = (next[`stat-${id}`] ?? 0) + 1
+    setCounts(next)
+  }
+
+  const begin = () => {
+    onBegin(buildLoadout())
   }
 
   return <div className="loadout-screen overlay-screen">
@@ -114,6 +134,22 @@ export function Loadout({ difficulty, onDifficulty, capital, onBegin, onBack }: 
         })}
       </div>
       <span>Слоты оружия: <b>{weaponSlots} / 6</b> · Повторная покупка оружия повышает его уровень (до 4)</span>
+    </div>
+    <div className="loadout-presets">
+      <span>Пресеты сборки:</span>
+      {[0, 1, 2].map(slot => (
+        <div className="preset-slot" key={slot}>
+          <button
+            className="button button-secondary preset-load"
+            disabled={!presets[slot]}
+            onClick={() => applyPreset(slot)}
+            title={presets[slot] ? `Загрузить пресет ${slot + 1}` : `Слот ${slot + 1} пуст — сначала сохраните сборку`}
+          >
+            Слот {slot + 1}{presets[slot] ? ' ✓' : ''}
+          </button>
+          <button className="button button-quiet preset-save" onClick={() => savePreset(slot)} title={`Сохранить текущую сборку в слот ${slot + 1}`}>Сохранить</button>
+        </div>
+      ))}
     </div>
     <div className="loadout-grid">
       {CATALOG.map(card => {

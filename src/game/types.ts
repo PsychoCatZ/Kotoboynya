@@ -1,4 +1,4 @@
-export type Phase = 'menu' | 'playing' | 'levelUp' | 'waveEnd' | 'shop' | 'results'
+export type Phase = 'menu' | 'playing' | 'levelUp' | 'relic' | 'waveEnd' | 'shop' | 'results'
 export type GameMode = 'campaign' | 'endless'
 export type EnemyKind = 'normal' | 'fast' | 'fat' | 'helmet' | 'shooter' | 'bomber' | 'elite' | 'boss'
 export type WeaponId = 'pistol' | 'claws' | 'shotgun' | 'rifle' | 'laser' | 'sardine' | 'yarn' | 'scratcher' | 'bat' | 'shovel'
@@ -92,6 +92,7 @@ export interface Snapshot {
   enemies: number; weapons: WeaponState[]; bossHp: number; bossMaxHp: number
   paused: boolean; fps: number
   mode: GameMode
+  weather: import('./content/weather').WeatherType
 }
 
 export interface Settings {

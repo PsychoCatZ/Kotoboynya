@@ -5,6 +5,7 @@ import { featherReward } from '../game/storage'
 import type { SavedProgress } from '../game/storage'
 import { ENDLESS_DIFFICULTIES } from '../game/content/difficulty'
 import type { EndlessDifficulty } from '../game/content/difficulty'
+import { RELIC_MAP } from '../game/content/relics'
 
 interface Props {
   run: RunStats
@@ -12,11 +13,12 @@ interface Props {
   favoriteWeapon?: string
   progress?: SavedProgress
   difficulty?: EndlessDifficulty
+  relics?: string[]
   onRestart: () => void
   onMenu: () => void
 }
 
-export function Results({ run, level, favoriteWeapon, progress, difficulty, onRestart, onMenu }: Props) {
+export function Results({ run, level, favoriteWeapon, progress, difficulty, relics, onRestart, onMenu }: Props) {
   const minutes = Math.floor(run.elapsed / 60), seconds = Math.floor(run.elapsed % 60)
   const endless = run.mode === 'endless'
   const diffKey = difficulty ?? 'normal'
@@ -49,6 +51,7 @@ export function Results({ run, level, favoriteWeapon, progress, difficulty, onRe
           <Stat icon={<Swords/>} label="Любимое оружие" value={favoriteWeapon ? WEAPONS[favoriteWeapon as keyof typeof WEAPONS].name : 'Пистолет'}/>
         </>}
     </div>
+    {relics && relics.length > 0 && <div className="relic-strip results-relics">{relics.map(id => <span key={id}>{RELIC_MAP[id]?.name ?? id}</span>)}</div>}
     <div className="results-actions"><button className="button button-primary" onClick={onRestart}><RotateCcw size={19}/> Ещё забег</button><button className="button button-secondary" onClick={onMenu}><Home size={19}/> Главное меню</button></div>
   </div></div>
 }

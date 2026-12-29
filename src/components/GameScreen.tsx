@@ -10,11 +10,14 @@ import { HUD } from './HUD'
 import { Shop } from './Shop'
 import { Results } from './Results'
 import { LevelUp } from './LevelUp'
+import { RelicDraft } from './RelicDraft'
 import { TouchControls } from './TouchControls'
 import type { UpgradeOffer } from '../game/content/upgrades'
+import { RELIC_MAP } from '../game/content/relics'
+import type { RelicOffer } from '../game/content/relics'
 import type { EndlessDifficulty } from '../game/content/difficulty'
 
-const EMPTY_SNAPSHOT: Snapshot = { hp: 100, maxHp: 100, level: 1, xp: 0, xpNext: 24, wave: 1, time: 56, feathers: 0, kills: 0, enemies: 0, weapons: [], bossHp: 0, bossMaxHp: 0, paused: false, fps: 60, mode: 'campaign' }
+const EMPTY_SNAPSHOT: Snapshot = { hp: 100, maxHp: 100, level: 1, xp: 0, xpNext: 24, wave: 1, time: 56, feathers: 0, kills: 0, enemies: 0, weapons: [], bossHp: 0, bossMaxHp: 0, paused: false, fps: 60, mode: 'campaign', weather: 'clear' }
 
 interface Props {
   mode: GameMode
@@ -38,6 +41,9 @@ export function GameScreen({ mode, settings, meta, progress, loadout, endlessDif
   const [offers, setOffers] = useState<Offer[]>([])
   const [rerollCost, setRerollCost] = useState(10)
   const [levelOffers, setLevelOffers] = useState<UpgradeOffer[]>([])
+  const [relicOffers, setRelicOffers] = useState<RelicOffer[]>([])
+  const relicOffersRef = useRef<RelicOffer[]>([])
+  const [relics, setRelics] = useState<string[]>([])
   const [run, setRun] = useState<RunStats | null>(null)
   const [favorite, setFavorite] = useState<string | undefined>(undefined)
   const phaseRef = useRef(phase)
@@ -47,6 +53,14 @@ export function GameScreen({ mode, settings, meta, progress, loadout, endlessDif
     const nextOffers = engineRef.current?.chooseLevelUp(key)
     if (nextOffers) setLevelOffers(nextOffers)
     else setPhase('playing')
+  }, [])
+  const chooseRelic = useCallback((id: string) => {
+    const engine = engineRef.current
+    if (engine?.applyRelic(id)) {
+      setRelics([...engine.takenRelics])
+      setRelicOffers([]); relicOffersRef.current = []
+      setPhase('waveEnd')
+    }
   }, [])
 
   useEffect(() => {
@@ -65,7 +79,11 @@ export function GameScreen({ mode, settings, meta, progress, loadout, endlessDif
     }, () => {
       setOffers(engine.offers.map(o => ({ ...o })))
       setRerollCost(engine.rerollCost())
-      setPhase('waveEnd')
+      if (engine.relicDue()) {
+        const drafted = engine.rollRelics()
+        setRelicOffers(drafted); relicOffersRef.current = drafted
+        setPhase('relic')
+      } else setPhase('waveEnd')
     }, result => {
       setRun(result)
       setFavorite(engine.weapons.slice().sort((a, b) => b.damageDone - a.damageDone)[0]?.id)
@@ -92,6 +110,10 @@ export function GameScreen({ mode, settings, meta, progress, loadout, endlessDif
       if (phaseRef.current === 'levelUp' && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) {
         const offer = engineRef.current?.levelUpOffers[Number(e.code.slice(-1)) - 1]
         if (offer) chooseUpgrade(offer.key)
+      }
+      if (phaseRef.current === 'relic' && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) {
+        const offer = relicOffersRef.current[Number(e.code.slice(-1)) - 1]
+        if (offer) chooseRelic(offer.id)
       }
     }
   })
@@ -135,9 +157,10 @@ export function GameScreen({ mode, settings, meta, progress, loadout, endlessDif
     {phase === 'playing' && !snapshot.paused && <TouchControls onVector={(x, y) => engineRef.current?.setTouchVector(x, y)}/>}
     {phase === 'playing' && snapshot.paused && <div className="modal-backdrop pause-backdrop"><section className="modal pause-modal"><p className="overline">{mode === 'endless' ? 'УТКАРУБКА' : 'ВОЛНА НА ПАУЗЕ'}</p><h2>Пауза</h2><p>Утки подождут. Но недолго.</p><button className="button button-primary button-full" onClick={resume}><Play size={19} fill="currentColor"/> Продолжить</button><button className="button button-secondary button-full" onClick={onSettings}><SettingsIcon size={19}/> Настройки</button><button className="button button-secondary button-full" onClick={onRestart}><RotateCcw size={19}/> Начать заново</button><button className="button button-quiet button-full" onClick={onMenu}><Home size={19}/> В главное меню</button></section></div>}
     {phase === 'levelUp' && <LevelUp level={snapshot.level} offers={levelOffers} onChoose={chooseUpgrade}/>}
-    {phase === 'waveEnd' && <div className="wave-end overlay-screen"><div className="wave-end-card"><p className="overline">ПОЛЕ ВРЕМЕННО ОЧИЩЕНО</p><h2>Волна {snapshot.wave} пережита</h2><p>Оставшиеся перья собраны автоматически.<br/>Кот сделал вид, что всё шло по плану.</p><div className="wave-summary"><span><Skull size={19}/><b>{snapshot.kills}</b> уток</span><span><Feather size={19}/><b>{snapshot.feathers}</b> перьев</span></div><button className="button button-primary" onClick={() => setPhase('shop')}>В арсенал <ArrowRight size={20}/></button><small>ENTER — тоже работает</small></div></div>}
+    {phase === 'relic' && <RelicDraft wave={snapshot.wave} offers={relicOffers} onChoose={chooseRelic}/>}
+    {phase === 'waveEnd' && <div className="wave-end overlay-screen"><div className="wave-end-card"><p className="overline">ПОЛЕ ВРЕМЕННО ОЧИЩЕНО</p><h2>Волна {snapshot.wave} пережита</h2><p>Оставшиеся перья собраны автоматически.<br/>Кот сделал вид, что всё шло по плану.</p><div className="wave-summary"><span><Skull size={19}/><b>{snapshot.kills}</b> уток</span><span><Feather size={19}/><b>{snapshot.feathers}</b> перьев</span></div>{relics.length > 0 && <div className="relic-strip">{relics.map(id => <span key={id}>{RELIC_MAP[id]?.name}</span>)}</div>}<button className="button button-primary" onClick={() => setPhase('shop')}>В арсенал <ArrowRight size={20}/></button><small>ENTER — тоже работает</small></div></div>}
     {shopOpen && <Shop wave={snapshot.wave} feathers={snapshot.feathers} offers={offers} rerollCost={rerollCost} run={run ?? { kills: snapshot.kills, damage: 0, taken: 0, feathers: snapshot.feathers, elapsed: 0, wave: snapshot.wave, victory: false, mode }} onBuy={buy} onReroll={reroll} onNext={next}/>}
-    {phase === 'results' && run && <Results run={run} level={snapshot.level} favoriteWeapon={favorite} progress={progress} difficulty={endlessDifficulty} onRestart={onRestart} onMenu={onMenu}/>}
+    {phase === 'results' && run && <Results run={run} level={snapshot.level} favoriteWeapon={favorite} progress={progress} difficulty={endlessDifficulty} relics={relics} onRestart={onRestart} onMenu={onMenu}/>}
     {phase === 'playing' && !snapshot.paused && snapshot.wave === 1 && snapshot.time > 50 && mode === 'campaign' && <div className="controls-toast"><span className="keyboard-control-hint"><b>WASD</b> или <b>стрелки</b> — двигаться · <b>ЛКМ</b> — бежать за курсором · оружие целится само</span><span className="touch-control-hint"><b>ДЖОЙСТИК</b> — двигаться · оружие целится само</span></div>}
   </main>
 }
