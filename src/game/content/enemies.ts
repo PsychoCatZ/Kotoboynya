@@ -15,6 +15,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   bomber: { hp: 35, speed: 105, damage: 24, radius: 20, reward: 5, xp: 7, armor: 0, color: '#e5a34f', name: 'Утка-камикадзе', description: 'Красная лампочка — это не украшение.' },
   elite: { hp: 240, speed: 88, damage: 18, radius: 27, reward: 18, xp: 20, armor: 3, color: '#f3c84b', name: 'Элитная утка', description: 'Кря золотого запаса.' },
   boss: { hp: 4200, speed: 62, damage: 24, radius: 72, reward: 250, xp: 100, armor: 4, color: '#dd684c', name: 'МЕГАУТКА', description: 'Дипломатия окончательно провалилась.' },
+  miniboss: { hp: 6000, speed: 66, damage: 20, radius: 46, reward: 150, xp: 80, armor: 8, color: '#e8a04c', name: 'Мини-босс', description: 'Маленькая Мегаутка с большим характером.' },
 }
 
 export function pickEnemy(wave: number, random: number): EnemyKind {
@@ -30,8 +31,33 @@ export function pickEnemy(wave: number, random: number): EnemyKind {
 
 // Waves are now 3-4x longer than before: enough time for several level-ups
 // per wave and for build experimentation mid-combat.
+// Boss waves (5, 10, 15 mini-bosses and 20 the final boss) end when the boss falls.
+export function isBossWave(wave: number) {
+  return wave === 20 || (wave % 5 === 0 && wave < 20)
+}
+
+// Which boss variant appears on each boss wave of the campaign.
+export const BOSS_WAVE_VARIANTS: Record<number, number> = { 5: 1, 10: 2, 15: 3, 20: 0 }
+
+export interface BossVariantDef {
+  name: string
+  /** HP multiplier on top of the base enemy stats and wave scaling. */
+  hpMul: number
+  /** Extra armor on top of base stats. */
+  armorBonus: number
+  /** Attacks this boss uses (see updateBoss states). */
+  attacks: number[]
+}
+
+export const BOSS_VARIANTS: Record<number, BossVariantDef> = {
+  0: { name: 'МЕГАУТКА', hpMul: 4, armorBonus: 4, attacks: [1, 2, 3, 4] },
+  1: { name: 'БРОНЕКРЯК', hpMul: 1.2, armorBonus: 10, attacks: [1, 2] },
+  2: { name: 'СНАЙПЕР', hpMul: 1.1, armorBonus: 4, attacks: [4, 2] },
+  3: { name: 'БОМБАРДИР', hpMul: 1.3, armorBonus: 6, attacks: [3, 2] },
+}
+
 export function waveDuration(wave: number) {
-  if (wave === 20) return 9999 // boss wave: ends when МЕГАУТКА falls
+  if (isBossWave(wave)) return 9999 // boss wave: ends when the boss falls
   return Math.min(100, 56 + wave * 2.2)
 }
 

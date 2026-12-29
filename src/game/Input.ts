@@ -10,8 +10,6 @@ export class Input {
   mouseY = 0
   mouseDown = false
   onPause?: () => void
-  // Gamepad: left stick / D-pad movement plus edge-triggered buttons for menus.
-  onPadAction?: (action: 'a' | 'b' | 'x' | 'y' | 'left' | 'right' | 'up' | 'down') => void
   private padX = 0
   private padY = 0
   private padPrev: boolean[] = []
@@ -109,20 +107,10 @@ export class Input {
     const mag = Math.hypot(x, y)
     this.padX = mag > 1 ? x / mag : x
     this.padY = mag > 1 ? y / mag : y
-    // Edge-triggered buttons: A, B, X, Y, Start, D-pad directions.
-    const actions: [number, 'a' | 'b' | 'x' | 'y' | 'left' | 'right' | 'up' | 'down' | 'start'][] = [
-      [0, 'a'], [1, 'b'], [2, 'x'], [3, 'y'], [9, 'start'], [14, 'left'], [15, 'right'], [12, 'up'], [13, 'down'],
-    ]
-    const nextPrev: boolean[] = []
-    for (const [index, action] of actions) {
-      const now = pressed(index)
-      nextPrev[index] = now
-      if (now && !this.padPrev[index]) {
-        if (action === 'start') this.onPause?.()
-        else this.onPadAction?.(action)
-      }
-    }
-    this.padPrev = nextPrev
+    // Start (button 9) toggles pause; other buttons are handled by the UI navigator.
+    const startPressed = pressed(9)
+    if (startPressed && !this.padPrev[9]) this.onPause?.()
+    this.padPrev[9] = startPressed
     this.padRaf = requestAnimationFrame(this.pollPad)
   }
 

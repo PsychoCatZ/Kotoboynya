@@ -1,6 +1,6 @@
 import type { ArenaId } from './arenas'
 
-export type WeatherType = 'clear' | 'snow' | 'sandstorm'
+export type WeatherType = 'clear' | 'snow' | 'sandstorm' | 'rain'
 
 export interface WeatherDef {
   id: WeatherType
@@ -25,11 +25,17 @@ export const WEATHERS: Record<WeatherType, WeatherDef> = {
     tagline: 'Ветер гонит уток вперёд — и кота назад.',
     enemySpeedMul: 1.25, playerSpeedMul: 0.9, pickupMul: 1,
   },
+  rain: {
+    id: 'rain', name: 'Ливень',
+    tagline: 'Дождь размягчает траву: утки вязнут, перья мокнут.',
+    enemySpeedMul: 0.88, playerSpeedMul: 0.95, pickupMul: 0.85,
+  },
 }
 
-// Only the winter and desert arenas have weather; other arenas stay calm.
+// Winter, desert and the home yard have weather; other arenas stay calm.
 export function weatherForArena(arenaId: ArenaId): WeatherType | null {
   if (arenaId === 'winter') return 'snow'
   if (arenaId === 'desert') return 'sandstorm'
+  if (arenaId === 'yard') return 'rain'
   return null
 }

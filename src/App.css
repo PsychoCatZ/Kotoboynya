@@ -300,7 +300,10 @@
 /* Difficulty picker on the loadout screen */
 .difficulty-picker { display: inline-flex; gap: 8px; }
 .difficulty-option { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 7px; background: #1b2c23; color: #9a9280; cursor: pointer; transition: border-color .16s ease, background .16s ease; }
-.difficulty-option b { color: #e8dcc3; font-size: 13px; }
+.difficulty-option b { color: #e8dcc3; font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
+.difficulty-option:disabled { opacity: .45; cursor: not-allowed; }
+.campaign-difficulty { margin: -6px 0 10px; }
+.loadout-arena { max-width: 1400px; margin: 0 auto 14px; width: 100%; display: flex; align-items: center; gap: 14px; color: #9a9280; font-size: 11px; letter-spacing: .06em; flex-wrap: wrap; }
 .difficulty-option span { font-size: 11px; }
 .difficulty-option:hover { border-color: #5c6f56; }
 .difficulty-option.active { border-color: var(--yellow); background: #2a3a2a; }
@@ -343,6 +346,9 @@
 .shop-card.selected { outline: 3px solid var(--yellow); outline-offset: 3px; }
 .shop-pad-hint { max-width: 1400px; margin: 12px auto 0; width: 100%; color: #7d8a7a; font-size: 11px; text-align: center; }
 .shop-pad-hint b { color: #cfe3cf; }
+
+/* Gamepad focus ring for DOM UI navigation */
+.pad-focused { outline: 3px solid var(--yellow) !important; outline-offset: 3px; }
 .hud-weather { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: rgba(190,220,255,.14); color: #cfe3ff; font-size: 10px; font-style: normal; font-weight: 800; letter-spacing: .08em; vertical-align: middle; }
 
 @media (max-width: 1000px) {

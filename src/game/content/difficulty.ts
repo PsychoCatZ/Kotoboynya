@@ -64,3 +64,29 @@ export const ENDLESS_DIFFICULTIES: Record<EndlessDifficulty, EndlessDifficultyDe
 }
 
 export const ENDLESS_DIFFICULTY_ORDER: EndlessDifficulty[] = ['relax', 'normal', 'catostrophe']
+
+// Campaign difficulties. Differences are in duck count, duck armor and how
+// lethal ducks are to the cat — never in shop prices.
+export type CampaignDifficulty = 'normal' | 'hard' | 'hardcore'
+
+export interface CampaignDifficultyDef {
+  id: CampaignDifficulty
+  name: string
+  tagline: string
+  /** Multiplier on the spawn interval (lower = more ducks). */
+  spawnMul: number
+  /** Flat bonus to the enemy field cap. */
+  capBonus: number
+  /** Flat armor bonus for every duck. */
+  armorBonus: number
+  /** Multiplier on damage dealt to the cat. */
+  damageMul: number
+}
+
+export const CAMPAIGN_DIFFICULTIES: Record<CampaignDifficulty, CampaignDifficultyDef> = {
+  normal: { id: 'normal', name: 'Обычный', tagline: 'Классическая Котобойня.', spawnMul: 1, capBonus: 0, armorBonus: 0, damageMul: 1 },
+  hard: { id: 'hard', name: 'Сложный', tagline: 'Больше уток, больше брони, больнее удары.', spawnMul: 0.85, capBonus: 25, armorBonus: 2, damageMul: 1.15 },
+  hardcore: { id: 'hardcore', name: 'Хардкор', tagline: 'Утиный ад. Кот — расходный материал.', spawnMul: 0.7, capBonus: 50, armorBonus: 4, damageMul: 1.3 },
+}
+
+export const CAMPAIGN_DIFFICULTY_ORDER: CampaignDifficulty[] = ['normal', 'hard', 'hardcore']

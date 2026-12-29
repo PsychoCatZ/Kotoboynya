@@ -7,6 +7,8 @@ import type { EndlessDifficulty } from './content/difficulty'
 export interface CampaignRecords {
   bestKills: number; maxWave: number; runs: number; totalKills: number
   bestTime: number; victories: number
+  /** Highest campaign difficulty unlocked (1 = normal, 2 = hard, 3 = hardcore). */
+  unlocked: number
 }
 
 export interface EndlessRecords {
@@ -50,7 +52,7 @@ function defaultEndless(): Record<EndlessDifficulty, EndlessRecords> {
 }
 
 const DEFAULT_PROGRESS: SavedProgress = {
-  campaign: { bestKills: 0, maxWave: 0, runs: 0, totalKills: 0, bestTime: 0, victories: 0 },
+  campaign: { bestKills: 0, maxWave: 0, runs: 0, totalKills: 0, bestTime: 0, victories: 0, unlocked: 1 },
   endless: defaultEndless(),
   meta: { fish: 0, talents: {} },
   history: [],

@@ -3,11 +3,11 @@ import { GameAudio } from './Audio'
 import { SpatialGrid } from './SpatialGrid'
 import { WeaponSystem } from './WeaponSystem'
 import { Renderer } from './Renderer'
-import { ENEMIES, eliteChance, endlessCap, endlessPseudoWave, endlessSpawnInterval, enemyCap, isEndlessBossDue, pickEnemy, spawnInterval, waveDuration } from './content/enemies'
-import { ARENA_ORDER, generateArena } from './content/arenas'
+import { ENEMIES, BOSS_VARIANTS, BOSS_WAVE_VARIANTS, eliteChance, endlessCap, endlessPseudoWave, endlessSpawnInterval, enemyCap, isBossWave, isEndlessBossDue, pickEnemy, spawnInterval, waveDuration } from './content/enemies'
+import { ARENAS, ARENA_ORDER, generateArena } from './content/arenas'
 import type { ArenaId, DecorItem } from './content/arenas'
-import { ENDLESS_DIFFICULTIES } from './content/difficulty'
-import type { EndlessDifficulty, EndlessDifficultyDef } from './content/difficulty'
+import { ENDLESS_DIFFICULTIES, CAMPAIGN_DIFFICULTIES } from './content/difficulty'
+import type { EndlessDifficulty, EndlessDifficultyDef, CampaignDifficulty, CampaignDifficultyDef } from './content/difficulty'
 import { BASE_STATS, ITEMS } from './content/items'
 import { TRAINING_MAP } from './content/trainings'
 import { rollUpgrades, UPGRADES } from './content/upgrades'
@@ -29,10 +29,11 @@ export interface StartConfig {
   arenaSeed?: number
   meta: MetaBonuses
   endlessDifficulty?: EndlessDifficulty
+  campaignDifficulty?: CampaignDifficulty
   loadout?: { weapons: WeaponId[]; items: ItemId[]; trainings: string[] }
 }
 
-const enemyPool = (): Enemy => ({ active: false, id: 0, kind: 'normal', x: 0, y: 0, vx: 0, vy: 0, r: 10, hp: 1, maxHp: 1, speed: 0, damage: 0, armor: 0, reward: 0, xp: 0, hitFlash: 0, attackCd: 0, state: 0, stateTime: 0, phase: 0, angle: 0, seed: 0, elite: false })
+const enemyPool = (): Enemy => ({ active: false, id: 0, kind: 'normal', x: 0, y: 0, vx: 0, vy: 0, r: 10, hp: 1, maxHp: 1, speed: 0, damage: 0, armor: 0, reward: 0, xp: 0, hitFlash: 0, attackCd: 0, state: 0, stateTime: 0, phase: 0, angle: 0, seed: 0, elite: false, variant: 0 })
 const projectilePool = (): Projectile => ({ active: false, team: 'player', kind: 'bullet', x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, r: 4, damage: 0, life: 0, pierce: 0, color: '#fff', aoe: 0, bounces: 0, lastHit: -1, crit: false })
 const featherPool = (): Feather => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, value: 1, life: 0, phase: 0 })
 const particlePool = (): Particle => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 0, size: 1, color: '#fff', kind: 'dot', angle: 0 })
@@ -55,16 +56,17 @@ export class GameEngine {
   readonly decals = Array.from({ length: 28 }, decalPool)
   readonly grid = new SpatialGrid()
   readonly weapons: WeaponState[] = []
-  readonly obstacles: Obstacle[]
-  readonly arenaDecor: DecorItem[]
-  readonly decorForRender: DecorItem[]
-  readonly arenaId: ArenaId
-  readonly arenaSeed: number
+  obstacles: Obstacle[]
+  arenaDecor: DecorItem[]
+  decorForRender: DecorItem[]
+  arenaId: ArenaId
+  arenaSeed: number
   weather: WeatherType = 'clear'
   private weatherArena: WeatherType | null = null
   private weatherTimeLeft = 0
   readonly mode: GameMode
   readonly endlessDiff: EndlessDifficultyDef
+  readonly campaignDiff: CampaignDifficultyDef
   viewW = 1280
   viewH = BASE_HEIGHT
   wave = 1
@@ -75,6 +77,7 @@ export class GameEngine {
   shake = 0
   bossHp = 0
   bossMaxHp = 0
+  bossName = ''
   private bossesSpawned = 0
   run: RunStats
   offers: Offer[] = []
@@ -118,6 +121,7 @@ export class GameEngine {
     this.settings = settings
     this.mode = start.mode
     this.endlessDiff = ENDLESS_DIFFICULTIES[start.endlessDifficulty ?? 'normal']
+    this.campaignDiff = CAMPAIGN_DIFFICULTIES[start.campaignDifficulty ?? 'normal']
     this.arenaId = start.arenaId ?? ARENA_ORDER[Math.floor(Math.random() * ARENA_ORDER.length)]
     this.arenaSeed = start.arenaSeed ?? Math.floor(Math.random() * 2 ** 31)
     const arena = generateArena(this.arenaId, this.arenaSeed)
@@ -144,7 +148,7 @@ export class GameEngine {
     this.applyLoadout(start.loadout)
     this.cameraX = this.player.x
     this.cameraY = this.player.y
-    this.run = { kills: 0, damage: 0, taken: 0, feathers: 0, elapsed: 0, wave: 1, victory: false, mode: this.mode, difficulty: this.mode === 'endless' ? this.endlessDiff.id : undefined }
+    this.run = { kills: 0, damage: 0, taken: 0, feathers: 0, elapsed: 0, wave: 1, victory: false, mode: this.mode, difficulty: this.mode === 'endless' ? this.endlessDiff.id : undefined, campaignDifficulty: this.mode === 'campaign' ? this.campaignDiff.id : undefined }
     this.timeLeft = this.mode === 'endless' ? 0 : waveDuration(1)
     this.input = new Input(canvas)
     this.input.onPause = () => { if (!this.ended && this.acceptPause) this.paused = !this.paused; this.emitSnapshot() }
@@ -230,7 +234,7 @@ export class GameEngine {
         this.spawnCd = endlessSpawnInterval(pseudo) * this.endlessDiff.spawnMul
       }
     } else {
-      if (this.wave !== 20) {
+      if (!isBossWave(this.wave)) {
         this.timeLeft -= dt
         if (this.timeLeft <= 0) { this.finishWave(); return }
       } else this.timeLeft += dt
@@ -238,7 +242,7 @@ export class GameEngine {
       this.spawnCd -= dt
       if (this.spawnCd <= 0) {
         this.spawnWaveEnemy()
-        this.spawnCd = spawnInterval(this.wave)
+        this.spawnCd = spawnInterval(this.wave) * this.campaignDiff.spawnMul
       }
     }
     this.player.invulnerable = Math.max(0, this.player.invulnerable - dt)
@@ -329,15 +333,20 @@ export class GameEngine {
   }
 
   private spawnWaveEnemy() {
-    const cap = enemyCap(this.wave)
+    if (isBossWave(this.wave)) {
+      const bossAlive = this.enemies.some(e => e.active && (e.kind === 'boss' || e.kind === 'miniboss'))
+      if (this.bossHp <= 0 && !bossAlive) {
+        const variant = BOSS_WAVE_VARIANTS[this.wave] ?? 0
+        this.spawnEnemy(variant === 0 ? 'boss' : 'miniboss', true, undefined, undefined, variant)
+      }
+      return
+    }
+    const cap = enemyCap(this.wave) + this.campaignDiff.capBonus
     let count = 0
     for (const e of this.enemies) if (e.active) count++
     if (count >= cap) return
-    if (this.wave === 20 && this.bossHp <= 0 && !this.enemies.some(e => e.active && e.kind === 'boss')) this.spawnEnemy('boss', true)
-    else if (this.wave !== 20 || Math.random() < 0.45) {
-      this.spawnEnemy(pickEnemy(this.wave, Math.random()), Math.random() < eliteChance(this.wave))
-      if (this.wave > 12 && Math.random() < 0.28) this.spawnEnemy(pickEnemy(this.wave, Math.random()), false)
-    }
+    this.spawnEnemy(pickEnemy(this.wave, Math.random()), Math.random() < eliteChance(this.wave))
+    if (this.wave > 12 && Math.random() < 0.28) this.spawnEnemy(pickEnemy(this.wave, Math.random()), false)
   }
 
   private spawnEndlessEnemy(pseudo: number) {
@@ -353,14 +362,16 @@ export class GameEngine {
     if (pseudo > 12 && Math.random() < 0.3) this.spawnEnemy(pickEnemy(this.wave, Math.random()), false)
   }
 
-  spawnEnemy(kind: keyof typeof ENEMIES, elite = false, x?: number, y?: number) {
+  spawnEnemy(kind: keyof typeof ENEMIES, elite = false, x?: number, y?: number, variant = 0) {
     const e = this.enemies.find(item => !item.active)
     if (!e) return
     const def = ENEMIES[kind]
+    const isBoss = kind === 'boss' || kind === 'miniboss'
+    const variantDef = isBoss ? BOSS_VARIANTS[variant] ?? BOSS_VARIANTS[0] : null
     const angle = Math.random() * Math.PI * 2
     const pseudoScale = this.mode === 'endless' ? endlessPseudoWave(this.run.elapsed, this.endlessDiff.pseudoWaveRate) : 0
     const effectiveWave = this.mode === 'endless' ? pseudoScale : this.wave
-    const distance = kind === 'boss' ? 430 : 590 + Math.random() * 170
+    const distance = isBoss ? 430 : 590 + Math.random() * 170
     let sx = x ?? Math.max(50, Math.min(ARENA_W - 50, this.player.x + Math.cos(angle) * distance))
     let sy = y ?? Math.max(50, Math.min(ARENA_H - 50, this.player.y + Math.sin(angle) * distance))
     if (!x && this.spawnsInsideObstacle(sx, sy, def.radius)) {
@@ -369,21 +380,25 @@ export class GameEngine {
     }
     e.active = true; e.id = this.nextEnemyId++; e.kind = kind
     e.x = sx; e.y = sy
-    e.vx = 0; e.vy = 0; e.r = def.radius * (elite && kind !== 'boss' ? 1.16 : 1)
+    e.vx = 0; e.vy = 0; e.r = def.radius * (elite && !isBoss ? 1.16 : 1)
+    e.variant = variant
     const waveScale = 1 + (effectiveWave - 1) * 0.105
     const bossExtra = kind === 'boss' && this.mode === 'endless' ? 1 + this.bossesSpawned * 0.75 : 1
     const diffHp = this.mode === 'endless' ? this.endlessDiff.hpMul : 1
-    e.maxHp = def.hp * diffHp * (kind === 'boss' ? bossExtra : waveScale) * (elite && kind !== 'boss' ? 2.4 : 1); e.hp = e.maxHp
-    e.speed = def.speed * (1 + Math.min(0.24, effectiveWave * 0.009)) * (elite && kind !== 'boss' ? 1.08 : 1)
-    e.damage = def.damage * (this.mode === 'endless' ? this.endlessDiff.damageMul : 1) * (1 + effectiveWave * 0.025)
-    e.armor = def.armor + (elite && kind !== 'boss' ? 2 : 0)
-    e.reward = def.reward * (elite && kind !== 'boss' ? 3 : 1); e.xp = def.xp * (elite ? 2 : 1)
+    // Bosses scale with the wave and their variant; the final boss hits much harder than before.
+    const hpScale = waveScale * (variantDef?.hpMul ?? 1)
+    e.maxHp = def.hp * diffHp * hpScale * bossExtra * (elite && !isBoss ? 2.4 : 1); e.hp = e.maxHp
+    e.speed = def.speed * (1 + Math.min(0.24, effectiveWave * 0.009)) * (elite && !isBoss ? 1.08 : 1)
+    e.damage = def.damage * (this.mode === 'endless' ? this.endlessDiff.damageMul : this.campaignDiff.damageMul) * (1 + effectiveWave * 0.025)
+    e.armor = def.armor + (elite && !isBoss ? 2 : 0) + (variantDef?.armorBonus ?? 0) + (this.mode === 'campaign' ? this.campaignDiff.armorBonus : 0)
+    e.reward = def.reward * (elite && !isBoss ? 3 : 1); e.xp = def.xp * (elite && !isBoss ? 2 : 1)
     e.hitFlash = 0; e.attackCd = 0.5 + Math.random(); e.state = 0; e.stateTime = 0
     e.phase = Math.random() * Math.PI * 2; e.angle = 0; e.seed = Math.random(); e.elite = elite
-    if (kind === 'boss') {
+    if (isBoss) {
       this.bossesSpawned++
+      this.bossName = variantDef?.name ?? 'МЕГАУТКА'
       this.bossHp = e.hp; this.bossMaxHp = e.maxHp; this.audio.tone('boss'); this.shake = 14
-      this.addText(this.player.x, this.player.y - 150, this.mode === 'endless' ? 'МЕГАУТКА ВЕРНУЛАСЬ' : 'МЕГАУТКА', '#ffd85c', 30)
+      this.addText(this.player.x, this.player.y - 150, this.mode === 'endless' ? 'МЕГАУТКА ВЕРНУЛАСЬ' : this.bossName, '#ffd85c', 30)
     }
   }
 
@@ -399,7 +414,7 @@ export class GameEngine {
     const nx = dx / dist, ny = dy / dist
     e.angle = Math.atan2(dy, dx)
     const slowed = (this.inBush(e.x, e.y) ? 0.62 : 1) * WEATHERS[this.weather].enemySpeedMul
-    if (e.kind === 'boss') { this.updateBoss(e, dt, dist, nx, ny); this.bossHp = e.hp; return }
+    if (e.kind === 'boss' || e.kind === 'miniboss') { this.updateBoss(e, dt, dist, nx, ny); this.bossHp = e.hp; return }
     if (e.kind === 'shooter') {
       const direction = dist > 360 ? 1 : dist < 250 ? -0.8 : 0
       e.vx = nx * e.speed * direction * slowed + -ny * Math.sin(e.phase * 0.35) * 25
@@ -446,38 +461,65 @@ export class GameEngine {
   }
 
   private updateBoss(e: Enemy, dt: number, dist: number, nx: number, ny: number) {
-    const phaseTwo = e.hp < e.maxHp * 0.5
+    const variant = e.variant ?? 0
+    const def = BOSS_VARIANTS[variant] ?? BOSS_VARIANTS[0]
+    const phaseTwo = variant === 0 && e.hp < e.maxHp * 0.5
     const rate = phaseTwo ? 0.7 : 1
     if (e.state === 0) {
-      e.vx = nx * e.speed * (phaseTwo ? 1.25 : 1); e.vy = ny * e.speed * (phaseTwo ? 1.25 : 1)
+      if (variant === 2 && dist < 360) {
+        // Sniper keeps its distance and strafes instead of chasing.
+        e.vx = -nx * e.speed; e.vy = -ny * e.speed
+      } else if (variant === 2) {
+        e.vx = -ny * e.speed * 0.8; e.vy = nx * e.speed * 0.8
+      } else {
+        const sp = e.speed * (phaseTwo ? 1.25 : 1) * (variant === 1 ? 0.8 : 1)
+        e.vx = nx * sp; e.vy = ny * sp
+      }
       e.x += e.vx * dt; e.y += e.vy * dt
       if (e.attackCd <= 0) {
-        e.state = 1 + (Math.floor(e.seed * 10 + this.run.elapsed) % 4)
-        e.seed = Math.random(); e.stateTime = e.state === 1 ? 0.9 : 0.7
+        e.state = def.attacks[Math.floor(Math.random() * def.attacks.length)]
+        e.seed = Math.random(); e.stateTime = e.state === 1 ? 0.9 : 0.75
         e.vx = 0; e.vy = 0
       }
     } else if (e.state === 1) {
-      if (e.stateTime <= 0) { e.state = 5; e.stateTime = 0.55; e.vx = nx * 650; e.vy = ny * 650; this.audio.tone('boss') }
+      if (e.stateTime <= 0) { e.state = 5; e.stateTime = 0.55; const charge = variant === 1 ? 850 : 650; e.vx = nx * charge; e.vy = ny * charge; this.audio.tone('boss') }
     } else if (e.state === 5) {
       e.x += e.vx * dt; e.y += e.vy * dt
-      if (dist < e.r + this.player.r + 12) this.damagePlayer(e.damage * 1.35)
+      if (dist < e.r + this.player.r + 12) this.damagePlayer(e.damage * (variant === 1 ? 1.6 : 1.35))
       if (e.stateTime <= 0) this.resetBoss(e, 1.2 * rate)
     } else if (e.state === 2) {
       if (e.stateTime <= 0) {
-        const count = phaseTwo ? 24 : 16
-        for (let i = 0; i < count; i++) { const a = i / count * Math.PI * 2; this.spawnProjectile('enemy', 'featherShot', e.x, e.y, Math.cos(a) * 230, Math.sin(a) * 230, e.damage * 0.55, 8, 4, '#ffd37a') }
-        this.audio.tone('explode'); this.resetBoss(e, 1.5 * rate)
+        if (variant === 1) {
+          // Tank slam: a close shockwave plus a weak radial volley.
+          this.addRing(e.x, e.y, 170, '#ffb14e'); this.explosion(e.x, e.y, '#ffb14e', 26)
+          this.shake = 12; this.audio.tone('explode')
+          if (dist < 190) this.damagePlayer(e.damage * 1.2)
+          for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; this.spawnProjectile('enemy', 'featherShot', e.x, e.y, Math.cos(a) * 190, Math.sin(a) * 190, e.damage * 0.5, 8, 3, '#ffb14e') }
+        } else {
+          const count = variant === 0 ? (phaseTwo ? 24 : 16) : 12
+          const color = variant === 3 ? '#ff9a50' : '#ffd37a'
+          for (let i = 0; i < count; i++) { const a = i / count * Math.PI * 2; this.spawnProjectile('enemy', 'featherShot', e.x, e.y, Math.cos(a) * 230, Math.sin(a) * 230, e.damage * 0.55, 8, 4, color) }
+          this.audio.tone('explode')
+        }
+        this.resetBoss(e, 1.5 * rate)
       }
     } else if (e.state === 3) {
       if (e.stateTime <= 0) {
-        const minions = phaseTwo ? 8 : 5
-        for (let i = 0; i < minions; i++) { const a = i / minions * Math.PI * 2; this.spawnEnemy(i % 3 === 0 ? 'fast' : 'normal', false, e.x + Math.cos(a) * 100, e.y + Math.sin(a) * 100) }
+        if (variant === 3) {
+          // Bomber boss calls in kamikaze ducks.
+          for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2; this.spawnEnemy('bomber', false, e.x + Math.cos(a) * 100, e.y + Math.sin(a) * 100) }
+        } else {
+          const minions = phaseTwo ? 8 : 5
+          for (let i = 0; i < minions; i++) { const a = i / minions * Math.PI * 2; this.spawnEnemy(i % 3 === 0 ? 'fast' : 'normal', false, e.x + Math.cos(a) * 100, e.y + Math.sin(a) * 100) }
+        }
         this.resetBoss(e, 1.8 * rate)
       }
     } else if (e.state === 4) {
       if (e.stateTime <= 0) {
         const base = Math.atan2(this.player.y - e.y, this.player.x - e.x)
-        for (let i = -3; i <= 3; i++) { const a = base + i * 0.13; this.spawnProjectile('enemy', 'duckShot', e.x, e.y, Math.cos(a) * 330, Math.sin(a) * 330, e.damage * 0.65, 8, 3.2, '#ff8f72') }
+        const half = variant === 2 ? 4 : 3
+        const shotSpeed = variant === 2 ? 390 : 330
+        for (let i = -half; i <= half; i++) { const a = base + i * 0.13; this.spawnProjectile('enemy', 'duckShot', e.x, e.y, Math.cos(a) * shotSpeed, Math.sin(a) * shotSpeed, e.damage * 0.65, 8, 3.2, variant === 2 ? '#dba4f1' : '#ff8f72') }
         this.resetBoss(e, 1.1 * rate)
       }
     }
@@ -565,17 +607,20 @@ export class GameEngine {
     if (reward) {
       this.run.kills++
       this.gainXp(e.xp)
-      const drops = e.kind === 'boss' ? 20 : e.elite ? 5 : e.kind === 'fat' ? 3 : 1
+      const drops = e.kind === 'boss' ? 20 : e.kind === 'miniboss' ? 12 : e.elite ? 5 : e.kind === 'fat' ? 3 : 1
       for (let i = 0; i < drops; i++) this.dropFeather(e.x, e.y, Math.ceil(e.reward / drops))
       if (this.player.stats.lifeOnKill > 0) this.player.hp = Math.min(this.player.stats.maxHp, this.player.hp + this.player.stats.lifeOnKill)
       if (Math.random() < 0.35) this.audio.tone('death')
     }
     for (let i = 0; i < Math.min(14, 4 + e.r / 3); i++) this.spawnParticleAt(e.x, e.y, ENEMIES[e.kind].color, 3 + Math.random() * 4, 0.45, 'dot')
-    if (e.kind === 'boss') {
+    if (e.kind === 'boss' || e.kind === 'miniboss') {
       this.addRing(e.x, e.y, 160, '#ffd85c')
       this.addDecal(e.x, e.y, 120, '#1c150c')
       this.bossHp = 0
-      if (this.mode === 'campaign') this.finishRun(true)
+      if (this.mode === 'campaign') {
+        if (e.kind === 'boss') this.finishRun(true)
+        else this.finishWave()
+      }
     }
   }
 
@@ -739,8 +784,25 @@ export class GameEngine {
   continueToNextWave() {
     this.wave++; this.run.wave = this.wave; this.timeLeft = waveDuration(this.wave)
     this.spawnCd = 0.25; this.paused = false; this.rerollCount = 0
+    if (this.mode === 'campaign') this.rotateArena()
     this.player.hp = Math.min(this.player.stats.maxHp, this.player.hp + this.player.stats.maxHp * 0.08)
     this.audio.tone('wave'); this.emitSnapshot()
+  }
+
+  // Campaign arenas change every wave so all themes and weather get played.
+  private rotateArena() {
+    const choices = ARENA_ORDER.filter(id => id !== this.arenaId)
+    this.arenaId = choices[Math.floor(Math.random() * choices.length)]
+    this.arenaSeed = Math.floor(Math.random() * 2 ** 31)
+    const arena = generateArena(this.arenaId, this.arenaSeed)
+    this.obstacles = arena.obstacles
+    this.arenaDecor = arena.decor
+    this.decorForRender = arena.decor
+    this.weatherArena = weatherForArena(this.arenaId)
+    this.weather = 'clear'
+    this.weatherTimeLeft = this.weatherArena ? 12 + Math.random() * 8 : 0
+    this.resolveObstacles(this.player, true)
+    this.addText(this.player.x, this.player.y - 140, `АРЕНА: ${ARENAS[this.arenaId].name.toUpperCase()}`, '#e8dcc3', 22)
   }
 
   private finishRun(victory: boolean) {
@@ -817,7 +879,7 @@ export class GameEngine {
       hp: this.player.hp, maxHp: this.player.stats.maxHp, level: this.player.level, xp: this.player.xp, xpNext: this.player.xpNext,
       wave: this.wave, time: this.mode === 'endless' ? this.run.elapsed : this.timeLeft,
       feathers: this.feathersCount, kills: this.run.kills, enemies: this.enemies.filter(e => e.active).length,
-      weapons: this.weapons.map(w => ({ ...w })), bossHp: this.bossHp, bossMaxHp: this.bossMaxHp,
+      weapons: this.weapons.map(w => ({ ...w })), bossHp: this.bossHp, bossMaxHp: this.bossMaxHp, bossName: this.bossName,
       paused: this.paused, fps: this.fps, mode: this.mode, weather: this.weather,
     })
   }

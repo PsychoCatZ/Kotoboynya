@@ -1,6 +1,6 @@
 // Balance simulation: validates the new wave curves, economy and endless
 // escalation without a browser. Run via esbuild bundle + node.
-import { waveDuration, spawnInterval, enemyCap, eliteChance, endlessPseudoWave, endlessSpawnInterval, endlessCap, isEndlessBossDue, ENEMIES, pickEnemy } from '../src/game/content/enemies'
+import { waveDuration, spawnInterval, enemyCap, eliteChance, endlessPseudoWave, endlessSpawnInterval, endlessCap, isEndlessBossDue, isBossWave, ENEMIES, pickEnemy } from '../src/game/content/enemies'
 import { rollUpgrades, UPGRADES } from '../src/game/content/upgrades'
 import { TRAININGS } from '../src/game/content/trainings'
 import { META_TALENTS } from '../src/game/content/meta'
@@ -44,6 +44,11 @@ console.log('=== Campaign waves ===')
 let totalFeathers = 0
 for (const wave of [1, 5, 10, 15, 19]) {
   const s = simulateWave(wave)
+  if (isBossWave(wave)) {
+    // Boss waves end when the boss falls, not on a timer.
+    check(`wave ${wave} boss wave`, s.duration === 9999, 'ends on boss death')
+    continue
+  }
   const lv = levelsForXp(s.xp)
   totalFeathers += s.feathers
   check(`wave ${wave} duration 3-4x`, s.duration >= 55 && s.duration <= 101, `${Math.round(s.duration)}s`)

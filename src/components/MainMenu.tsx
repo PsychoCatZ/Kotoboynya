@@ -1,14 +1,16 @@
 import { useState } from 'react'
-import { Play, Settings, LogOut, Feather, Skull, Trophy, X, Swords, Fish, Timer, ChevronUp, ScrollText, Clock, Crown } from 'lucide-react'
+import { Play, Settings, LogOut, Feather, Skull, Trophy, X, Swords, Fish, Timer, ChevronUp, ScrollText, Clock, Crown, Lock } from 'lucide-react'
 import { MenuArt } from './MenuArt'
 import { META_TALENTS, talentPrice } from '../game/content/meta'
-import { ENDLESS_DIFFICULTIES, ENDLESS_DIFFICULTY_ORDER } from '../game/content/difficulty'
-import type { EndlessDifficulty } from '../game/content/difficulty'
+import { ENDLESS_DIFFICULTIES, ENDLESS_DIFFICULTY_ORDER, CAMPAIGN_DIFFICULTIES, CAMPAIGN_DIFFICULTY_ORDER } from '../game/content/difficulty'
+import type { EndlessDifficulty, CampaignDifficulty } from '../game/content/difficulty'
 import { saveProgress } from '../game/storage'
 import type { SavedProgress } from '../game/storage'
 
 interface Props {
   progress: SavedProgress
+  campaignDifficulty: CampaignDifficulty
+  onCampaignDifficulty: (difficulty: CampaignDifficulty) => void
   onPlay: () => void
   onEndless: () => void
   onSettings: () => void
@@ -22,7 +24,7 @@ function formatTime(seconds: number) {
   return `${m}:${s.toString().padStart(2, '0')}`
 }
 
-export function MainMenu({ progress, onPlay, onEndless, onSettings, onExit, exitOpen, onCloseExit }: Props) {
+export function MainMenu({ progress, campaignDifficulty, onCampaignDifficulty, onPlay, onEndless, onSettings, onExit, exitOpen, onCloseExit }: Props) {
   const [talentsOpen, setTalentsOpen] = useState(false)
   const [recordsOpen, setRecordsOpen] = useState(false)
   const isDesktop = window.kotoboynyaDesktop?.isDesktop === true
@@ -32,7 +34,7 @@ export function MainMenu({ progress, onPlay, onEndless, onSettings, onExit, exit
   return (
     <main className="main-menu">
       <div className="menu-grain" />
-      <header className="menu-topbar"><span><Feather size={17} /> СЕРЬЁЗНАЯ ИГРА ПРО НЕСЕРЬЁЗНУЮ УГРОЗУ</span><span>ВЕРСИЯ 1.1 / ЛОКАЛЬНЫЙ ЗАБЕГ</span></header>
+      <header className="menu-topbar"><span><Feather size={17} /> СЕРЬЁЗНАЯ ИГРА ПРО НЕСЕРЬЁЗНУЮ УГРОЗУ</span><span>ВЕРСИЯ 1.2 / ЛОКАЛЬНЫЙ ЗАБЕГ</span></header>
       <section className="menu-content">
         <div className="menu-copy">
           <div className="title-mark"><span /> УТИНЫЙ ВОПРОС</div>
@@ -40,6 +42,22 @@ export function MainMenu({ progress, onPlay, onEndless, onSettings, onExit, exit
           <p className="menu-tagline">Они пришли толпой.<br/>У тебя есть когти и полный магазин.</p>
           <nav className="menu-actions" aria-label="Главное меню">
             <button className="button button-play" onClick={onPlay}><Play fill="currentColor" size={22}/><span>Кампания — 20 волн</span><kbd>ENTER</kbd></button>
+            <div className="difficulty-picker campaign-difficulty" role="radiogroup" aria-label="Сложность кампании">
+              {CAMPAIGN_DIFFICULTY_ORDER.map((id, index) => {
+                const locked = progress.campaign.unlocked < index + 1
+                const prevName = index > 0 ? CAMPAIGN_DIFFICULTIES[CAMPAIGN_DIFFICULTY_ORDER[index - 1]].name : ''
+                return <button
+                  key={id}
+                  className={`difficulty-option ${campaignDifficulty === id ? 'active' : ''}`}
+                  disabled={locked}
+                  onClick={() => onCampaignDifficulty(id)}
+                  title={locked ? `Пройди 20 волн на «${prevName}», чтобы открыть эту сложность` : CAMPAIGN_DIFFICULTIES[id].tagline}
+                >
+                  <b>{locked ? <Lock size={12}/> : null} {CAMPAIGN_DIFFICULTIES[id].name}</b>
+                  <span>{locked ? 'закрыто' : `${index + 1} / 3`}</span>
+                </button>
+              })}
+            </div>
             <button className="button button-endless" onClick={onEndless}><Swords size={21}/><span>Уткарубка — бесконечная мясорубка</span></button>
             <div className="menu-secondary">
               <button className="button button-secondary" onClick={() => setTalentsOpen(true)}><ChevronUp size={19}/> Таланты <b className="fish-count"><Fish size={14}/>{progress.meta.fish}</b></button>

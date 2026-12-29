@@ -1,6 +1,6 @@
 export type Phase = 'menu' | 'playing' | 'levelUp' | 'relic' | 'waveEnd' | 'shop' | 'results'
 export type GameMode = 'campaign' | 'endless'
-export type EnemyKind = 'normal' | 'fast' | 'fat' | 'helmet' | 'shooter' | 'bomber' | 'elite' | 'boss'
+export type EnemyKind = 'normal' | 'fast' | 'fat' | 'helmet' | 'shooter' | 'bomber' | 'elite' | 'boss' | 'miniboss'
 export type WeaponId = 'pistol' | 'claws' | 'shotgun' | 'rifle' | 'laser' | 'sardine' | 'yarn' | 'scratcher' | 'bat' | 'shovel'
 export type ItemId = 'fish' | 'box' | 'catnip' | 'slipper' | 'vacuum' | 'laserDot' | 'valerian' | 'ninthLife' | 'thermos' | 'pillow'
 export type Rarity = 'common' | 'good' | 'rare' | 'epic'
@@ -50,6 +50,8 @@ export interface Enemy {
   armor: number; reward: number; xp: number; hitFlash: number
   attackCd: number; state: number; stateTime: number; phase: number
   angle: number; seed: number; elite: boolean
+  /** Boss variant: 0 = final Мегаутка, 1–3 = mini-bosses. */
+  variant: number
 }
 
 export interface Projectile {
@@ -84,12 +86,14 @@ export interface RunStats {
   elapsed: number; wave: number; victory: boolean
   mode: GameMode
   difficulty?: import('./content/difficulty').EndlessDifficulty
+  campaignDifficulty?: import('./content/difficulty').CampaignDifficulty
 }
 
 export interface Snapshot {
   hp: number; maxHp: number; level: number; xp: number; xpNext: number
   wave: number; time: number; feathers: number; kills: number
   enemies: number; weapons: WeaponState[]; bossHp: number; bossMaxHp: number
+  bossName: string
   paused: boolean; fps: number
   mode: GameMode
   weather: import('./content/weather').WeatherType

@@ -17,6 +17,6 @@ export function Shop({ wave, feathers, offers, rerollCost, run, onBuy, onReroll,
       </article>
     })}</div>
     <footer className="shop-footer"><button className="button button-secondary" onClick={onReroll} disabled={feathers < rerollCost}><RefreshCw size={18}/> Обновить · {rerollCost} перьев</button><button className="button button-primary" onClick={onNext}><ShoppingBag size={19}/> Дальше <ArrowRight size={20}/></button></footer>
-    <p className="shop-pad-hint">Геймпад: <b>← →</b> выбор оффера · <b>A</b> купить · <b>X</b> обновить · <b>B</b> дальше</p>
+    <p className="shop-pad-hint">Геймпад: <b>стик / крестовина</b> — выбор · <b>A</b> — нажать · <b>B</b> — назад</p>
   </div>
 }

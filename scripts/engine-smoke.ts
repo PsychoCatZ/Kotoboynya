@@ -123,7 +123,52 @@ console.log('=== Weather ===')
 const winter = runMode('campaign', 70, false, undefined, 'winter')
 check('winter brings snow', winter.snapshots.some(s => s.weather === 'snow'), `${winter.snapshots.filter(s => s.weather === 'snow').length} snow snapshots`)
 const yard = runMode('campaign', 40, false, undefined, 'yard')
-check('yard stays calm', yard.snapshots.every(s => s.weather === 'clear'))
+check('yard brings rain', yard.snapshots.some(s => s.weather === 'rain'))
+const forest = runMode('campaign', 40, false, undefined, 'forest')
+check('forest stays calm', forest.snapshots.every(s => s.weather === 'clear'))
+
+console.log('=== Arena rotation ===')
+const rotEngine = new GameEngine(
+  canvas, new GameAudio(settings), settings,
+  { mode: 'campaign', meta: EMPTY_META_BONUSES, arenaId: 'yard', arenaSeed: 11 },
+  () => {}, () => {}, () => {}, () => {},
+)
+const oldArena = rotEngine.arenaId
+rotEngine.continueToNextWave()
+check('arena changes every wave', rotEngine.arenaId !== oldArena, `${oldArena} -> ${rotEngine.arenaId}`)
+check('arena regenerated', rotEngine.obstacles.length > 0, `${rotEngine.obstacles.length} obstacles`)
+rotEngine.destroy()
+
+console.log('=== Campaign difficulties ===')
+const hardEngine = new GameEngine(
+  canvas, new GameAudio(settings), settings,
+  { mode: 'campaign', meta: EMPTY_META_BONUSES, arenaId: 'yard', arenaSeed: 12, campaignDifficulty: 'hardcore' },
+  () => {}, () => {}, () => {}, () => {},
+)
+hardEngine.spawnEnemy('normal')
+const hardDuck = hardEngine.enemies.find(e => e.active)
+check('hardcore duck armor bonus', !!hardDuck && hardDuck.armor === 4, `armor ${hardDuck?.armor}`)
+check('hardcore duck damage bonus', !!hardDuck && Math.abs(hardDuck.damage - 8 * 1.3 * 1.025) < 0.01, `damage ${hardDuck?.damage.toFixed(2)}`)
+hardEngine.destroy()
+
+console.log('=== Bosses ===')
+const bossEngine = new GameEngine(
+  canvas, new GameAudio(settings), settings,
+  { mode: 'campaign', meta: EMPTY_META_BONUSES, arenaId: 'yard', arenaSeed: 13 },
+  () => {}, () => {}, () => {}, () => {},
+)
+bossEngine.wave = 5
+bossEngine.spawnEnemy('miniboss', true, undefined, undefined, 1)
+const tank = bossEngine.enemies.find(e => e.active && e.kind === 'miniboss')
+check('wave 5 tank boss', !!tank && bossEngine.bossName === 'БРОНЕКРЯК', bossEngine.bossName)
+check('tank boss armor', !!tank && tank.armor === 18, `armor ${tank?.armor}`)
+check('tank boss hp scaled', !!tank && tank.maxHp > 9000, `hp ${Math.round(tank?.maxHp ?? 0)}`)
+bossEngine.wave = 20
+bossEngine.spawnEnemy('boss', true, undefined, undefined, 0)
+const finalBoss = bossEngine.enemies.find(e => e.active && e.kind === 'boss')
+check('final boss name', bossEngine.bossName === 'МЕГАУТКА')
+check('final boss has real hp', !!finalBoss && finalBoss.maxHp > 40000, `hp ${Math.round(finalBoss?.maxHp ?? 0)}`)
+bossEngine.destroy()
 
 console.log('=== Endless smoke (7 min, immortal dummy) ===')
 const inf = runMode('endless', 420, true)

@@ -6,6 +6,8 @@ import { TRAININGS } from '../game/content/trainings'
 import { RARITY_COLORS } from '../game/content/weapons'
 import { ENDLESS_DIFFICULTIES, ENDLESS_DIFFICULTY_ORDER } from '../game/content/difficulty'
 import type { EndlessDifficulty } from '../game/content/difficulty'
+import { ARENAS, ARENA_ORDER } from '../game/content/arenas'
+import type { ArenaId } from '../game/content/arenas'
 import { loadLoadoutPresets, saveLoadoutPreset } from '../game/storage'
 import type { LoadoutPreset } from '../game/storage'
 import type { ItemId, Rarity, WeaponId } from '../game/types'
@@ -13,6 +15,8 @@ import type { ItemId, Rarity, WeaponId } from '../game/types'
 interface Props {
   difficulty: EndlessDifficulty
   onDifficulty: (difficulty: EndlessDifficulty) => void
+  arena: 'random' | ArenaId
+  onArena: (arena: 'random' | ArenaId) => void
   capital: number
   onBegin: (loadout: { weapons: WeaponId[]; items: ItemId[]; trainings: string[] }) => void
   onBack: () => void
@@ -51,7 +55,7 @@ const CATALOG: CatalogCard[] = [
 
 export const ENDLESS_BASE_CAPITAL = 350
 
-export function Loadout({ difficulty, onDifficulty, capital, onBegin, onBack }: Props) {
+export function Loadout({ difficulty, onDifficulty, arena, onArena, capital, onBegin, onBack }: Props) {
   const [counts, setCounts] = useState<Record<string, number>>({})
   const [presets, setPresets] = useState<(LoadoutPreset | null)[]>(loadLoadoutPresets)
   const spent = useMemo(() => CATALOG.reduce((sum, card) => {
@@ -134,6 +138,19 @@ export function Loadout({ difficulty, onDifficulty, capital, onBegin, onBack }: 
         })}
       </div>
       <span>Слоты оружия: <b>{weaponSlots} / 6</b> · Повторная покупка оружия повышает его уровень (до 4)</span>
+    </div>
+    <div className="loadout-arena">
+      <span>Арена:</span>
+      <div className="difficulty-picker" role="radiogroup" aria-label="Арена Уткарубки">
+        <button className={`difficulty-option ${arena === 'random' ? 'active' : ''}`} onClick={() => onArena('random')} title="Арена выбирается случайно">
+          <b>Случайная</b>
+        </button>
+        {ARENA_ORDER.map(id => (
+          <button key={id} className={`difficulty-option ${arena === id ? 'active' : ''}`} onClick={() => onArena(id)} title={ARENAS[id].tagline}>
+            <b>{ARENAS[id].name}</b>
+          </button>
+        ))}
+      </div>
     </div>
     <div className="loadout-presets">
       <span>Пресеты сборки:</span>

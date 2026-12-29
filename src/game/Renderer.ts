@@ -64,7 +64,7 @@ export class Renderer {
         const y = ((i * 89.3 + t * speed) % (H + 20)) - 10
         ctx.beginPath(); ctx.arc(x, y, 1.2 + (i % 4) * 0.7, 0, Math.PI * 2); ctx.fill()
       }
-    } else {
+    } else if (g.weather === 'sandstorm') {
       ctx.fillStyle = 'rgba(200,160,90,.1)'; ctx.fillRect(0, 0, W, H)
       ctx.strokeStyle = 'rgba(235,205,145,.35)'; ctx.lineWidth = 2
       for (let i = 0; i < 40; i++) {
@@ -72,6 +72,15 @@ export class Renderer {
         const x = ((i * 211.3 + t * (500 + (i % 6) * 120)) % (W + 200)) - 100
         const len = 40 + (i % 5) * 30
         ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y + 6); ctx.stroke()
+      }
+    } else {
+      // Rain on the home yard: fast diagonal streaks and a darker sky.
+      ctx.fillStyle = 'rgba(20,30,45,.14)'; ctx.fillRect(0, 0, W, H)
+      ctx.strokeStyle = 'rgba(180,205,235,.4)'; ctx.lineWidth = 1.6
+      for (let i = 0; i < 70; i++) {
+        const x = ((i * 97.3 + t * 260) % (W + 120)) - 60
+        const y = ((i * 61.7 + t * 720) % (H + 60)) - 30
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 7, y + 22); ctx.stroke()
       }
     }
   }
@@ -325,10 +334,13 @@ export class Renderer {
 
   private drawEnemy(e: Enemy) {
     const ctx = this.ctx, def = ENEMIES[e.kind]
+    const isBoss = e.kind === 'boss' || e.kind === 'miniboss'
+    // Each boss variant gets its own tint.
+    const bodyColor = e.kind === 'miniboss' ? ['#e8a04c', '#9fb0c0', '#b9a5d9', '#e0704a'][e.variant] ?? def.color : def.color
     const scale = e.r / 20
-    const bob = Math.sin(e.phase) * (e.kind === 'boss' ? 2 : 1.5)
+    const bob = Math.sin(e.phase) * (isBoss ? 2 : 1.5)
     ctx.save(); ctx.translate(e.x, e.y + bob)
-    if (e.kind === 'boss' && (e.state === 1 || e.state === 2 || e.state === 3 || e.state === 4)) {
+    if (isBoss && (e.state === 1 || e.state === 2 || e.state === 3 || e.state === 4)) {
       const pulse = 0.45 + Math.sin(e.stateTime * 24) * 0.15
       ctx.strokeStyle = `rgba(255,105,73,${pulse})`; ctx.lineWidth = 6
       ctx.beginPath(); ctx.arc(0, 0, e.r + 24 + (0.7 - e.stateTime) * 22, 0, Math.PI * 2); ctx.stroke()
@@ -348,12 +360,12 @@ export class Renderer {
     const step = Math.sin(e.phase * 1.7) * 3
     ctx.beginPath(); ctx.moveTo(-7, 13); ctx.lineTo(-9 + step, 19); ctx.moveTo(7, 13); ctx.lineTo(9 - step, 19); ctx.stroke()
     // body and wing
-    ctx.fillStyle = flash ? '#fff8df' : def.color; ctx.strokeStyle = '#26372e'; ctx.lineWidth = e.kind === 'boss' ? 3.2 : 2.6
+    ctx.fillStyle = flash ? '#fff8df' : bodyColor; ctx.strokeStyle = '#26372e'; ctx.lineWidth = isBoss ? 3.2 : 2.6
     ctx.beginPath(); ctx.ellipse(-2, 2, 18, 15, -0.12, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
-    ctx.fillStyle = flash ? '#fff8df' : this.shade(def.color, -15)
+    ctx.fillStyle = flash ? '#fff8df' : this.shade(bodyColor, -15)
     ctx.beginPath(); ctx.ellipse(-8, 4, 10, 7, -0.45, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
     // head
-    ctx.fillStyle = flash ? '#fff8df' : def.color
+    ctx.fillStyle = flash ? '#fff8df' : bodyColor
     ctx.beginPath(); ctx.arc(10, -10, 11.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
     // beak
     ctx.fillStyle = '#ed9b3c'; ctx.beginPath(); ctx.moveTo(18, -10); ctx.lineTo(31, -6); ctx.lineTo(18, -3); ctx.closePath(); ctx.fill(); ctx.stroke()
@@ -374,13 +386,13 @@ export class Renderer {
       ctx.fillStyle = e.state === 1 && Math.sin(e.stateTime * 35) > 0 ? '#fff078' : '#ff553d'
       ctx.beginPath(); ctx.arc(-4, 3, 3.5, 0, Math.PI * 2); ctx.fill()
     }
-    if (e.elite && e.kind !== 'boss') this.drawCrown(6, -28, 0.75)
-    if (e.kind === 'boss') {
-      this.drawCrown(4, -30, 1.2)
+    if (e.elite && !isBoss) this.drawCrown(6, -28, 0.75)
+    if (isBoss) {
+      this.drawCrown(4, -30, e.kind === 'boss' ? 1.2 : 0.9)
       ctx.fillStyle = '#782f29'; ctx.beginPath(); ctx.moveTo(-21, -1); ctx.lineTo(-34, -12); ctx.lineTo(-29, 8); ctx.closePath(); ctx.fill(); ctx.stroke()
     }
     ctx.restore()
-    if (e.hp < e.maxHp && e.kind !== 'boss') {
+    if (e.hp < e.maxHp && !isBoss) {
       const width = e.r * 1.8
       ctx.fillStyle = 'rgba(15,25,20,.72)'; ctx.fillRect(e.x - width / 2, e.y - e.r - 17, width, 4)
       ctx.fillStyle = e.elite ? '#f1cb53' : '#cfdf9b'; ctx.fillRect(e.x - width / 2, e.y - e.r - 17, width * Math.max(0, e.hp / e.maxHp), 4)
