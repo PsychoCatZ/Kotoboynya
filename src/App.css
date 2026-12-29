@@ -340,6 +340,9 @@
 .results-relics { margin: 16px auto 0; max-width: 560px; }
 .relic-card { border-top-color: var(--yellow); }
 .upgrade-card.selected { outline: 3px solid var(--yellow); outline-offset: 3px; transform: translateY(-4px); }
+.shop-card.selected { outline: 3px solid var(--yellow); outline-offset: 3px; }
+.shop-pad-hint { max-width: 1400px; margin: 12px auto 0; width: 100%; color: #7d8a7a; font-size: 11px; text-align: center; }
+.shop-pad-hint b { color: #cfe3cf; }
 .hud-weather { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: rgba(190,220,255,.14); color: #cfe3ff; font-size: 10px; font-style: normal; font-weight: 800; letter-spacing: .08em; vertical-align: middle; }
 
 @media (max-width: 1000px) {

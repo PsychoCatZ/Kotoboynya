@@ -46,6 +46,26 @@ export function GameScreen({ mode, settings, meta, progress, loadout, endlessDif
   const [relics, setRelics] = useState<string[]>([])
   const [padIndex, setPadIndex] = useState(0)
   const padIndexRef = useRef(0)
+  const [shopIndex, setShopIndex] = useState(0)
+  const shopIndexRef = useRef(0)
+  const openShop = () => { shopIndexRef.current = 0; setShopIndex(0); setPhase('shop') }
+  const buy = (key: string) => {
+    const engine = engineRef.current
+    if (engine?.buy(key)) {
+      setOffers(engine.offers.map(o => ({ ...o })))
+      setRerollCost(engine.rerollCost())
+      setSnapshot(s => ({ ...s, feathers: engine.feathersCount }))
+    }
+  }
+  const reroll = () => {
+    const engine = engineRef.current
+    if (engine?.reroll()) {
+      setOffers(engine.offers.map(o => ({ ...o })))
+      setRerollCost(engine.rerollCost())
+      setSnapshot(s => ({ ...s, feathers: engine.feathersCount }))
+    }
+  }
+  const next = () => { engineRef.current?.continueToNextWave(); setPhase('playing') }
   const [run, setRun] = useState<RunStats | null>(null)
   const [favorite, setFavorite] = useState<string | undefined>(undefined)
   const phaseRef = useRef(phase)
@@ -110,7 +130,20 @@ export function GameScreen({ mode, settings, meta, progress, loadout, endlessDif
           if (phase === 'levelUp' && offer.key) chooseUpgrade(offer.key)
           else if (phase === 'relic') chooseRelic(offer.id)
         }
-      } else if (phase === 'waveEnd' && action === 'a') setPhase('shop')
+      } else if (phase === 'waveEnd' && action === 'a') openShop()
+      else if (phase === 'shop') {
+        if (action === 'left' || action === 'right') {
+          const count = engine.offers.length
+          if (!count) return
+          const delta = action === 'left' ? -1 : 1
+          const nextIndex = (shopIndexRef.current + delta + count) % count
+          shopIndexRef.current = nextIndex; setShopIndex(nextIndex)
+        } else if (action === 'a') {
+          const offer = engine.offers[shopIndexRef.current]
+          if (offer) buy(offer.key)
+        } else if (action === 'x') reroll()
+        else if (action === 'b') next()
+      }
     }
     if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('qa')) {
       ;(window as unknown as { __kotoboynya: GameEngine }).__kotoboynya = engine
@@ -127,7 +160,7 @@ export function GameScreen({ mode, settings, meta, progress, loadout, endlessDif
 
   useEffect(() => {
     keyHandlerRef.current = (e: KeyboardEvent) => {
-      if (e.code === 'Enter' && phaseRef.current === 'waveEnd') setPhase('shop')
+      if (e.code === 'Enter' && phaseRef.current === 'waveEnd') openShop()
       if (phaseRef.current === 'levelUp' && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) {
         const offer = engineRef.current?.levelUpOffers[Number(e.code.slice(-1)) - 1]
         if (offer) chooseUpgrade(offer.key)
@@ -151,23 +184,6 @@ export function GameScreen({ mode, settings, meta, progress, loadout, endlessDif
     }
   }, [phase])
 
-  const buy = (key: string) => {
-    const engine = engineRef.current
-    if (engine?.buy(key)) {
-      setOffers(engine.offers.map(o => ({ ...o })))
-      setRerollCost(engine.rerollCost())
-      setSnapshot(s => ({ ...s, feathers: engine.feathersCount }))
-    }
-  }
-  const reroll = () => {
-    const engine = engineRef.current
-    if (engine?.reroll()) {
-      setOffers(engine.offers.map(o => ({ ...o })))
-      setRerollCost(engine.rerollCost())
-      setSnapshot(s => ({ ...s, feathers: engine.feathersCount }))
-    }
-  }
-  const next = () => { engineRef.current?.continueToNextWave(); setPhase('playing') }
   const resume = () => { engineRef.current?.togglePause(); setSnapshot(s => ({ ...s, paused: false })) }
 
   const shopOpen = phase === 'shop' && offers.length > 0
@@ -179,8 +195,8 @@ export function GameScreen({ mode, settings, meta, progress, loadout, endlessDif
     {phase === 'playing' && snapshot.paused && <div className="modal-backdrop pause-backdrop"><section className="modal pause-modal"><p className="overline">{mode === 'endless' ? 'УТКАРУБКА' : 'ВОЛНА НА ПАУЗЕ'}</p><h2>Пауза</h2><p>Утки подождут. Но недолго.</p><button className="button button-primary button-full" onClick={resume}><Play size={19} fill="currentColor"/> Продолжить</button><button className="button button-secondary button-full" onClick={onSettings}><SettingsIcon size={19}/> Настройки</button><button className="button button-secondary button-full" onClick={onRestart}><RotateCcw size={19}/> Начать заново</button><button className="button button-quiet button-full" onClick={onMenu}><Home size={19}/> В главное меню</button><small>ESC или START на геймпаде — продолжить</small></section></div>}
     {phase === 'levelUp' && <LevelUp level={snapshot.level} offers={levelOffers} selected={padIndex} onChoose={chooseUpgrade}/>}
     {phase === 'relic' && <RelicDraft wave={snapshot.wave} offers={relicOffers} selected={padIndex} onChoose={chooseRelic}/>}
-    {phase === 'waveEnd' && <div className="wave-end overlay-screen"><div className="wave-end-card"><p className="overline">ПОЛЕ ВРЕМЕННО ОЧИЩЕНО</p><h2>Волна {snapshot.wave} пережита</h2><p>Оставшиеся перья собраны автоматически.<br/>Кот сделал вид, что всё шло по плану.</p><div className="wave-summary"><span><Skull size={19}/><b>{snapshot.kills}</b> уток</span><span><Feather size={19}/><b>{snapshot.feathers}</b> перьев</span></div>{relics.length > 0 && <div className="relic-strip">{relics.map(id => <span key={id}>{RELIC_MAP[id]?.name}</span>)}</div>}<button className="button button-primary" onClick={() => setPhase('shop')}>В арсенал <ArrowRight size={20}/></button><small>ENTER — тоже работает</small></div></div>}
-    {shopOpen && <Shop wave={snapshot.wave} feathers={snapshot.feathers} offers={offers} rerollCost={rerollCost} run={run ?? { kills: snapshot.kills, damage: 0, taken: 0, feathers: snapshot.feathers, elapsed: 0, wave: snapshot.wave, victory: false, mode }} onBuy={buy} onReroll={reroll} onNext={next}/>}
+    {phase === 'waveEnd' && <div className="wave-end overlay-screen"><div className="wave-end-card"><p className="overline">ПОЛЕ ВРЕМЕННО ОЧИЩЕНО</p><h2>Волна {snapshot.wave} пережита</h2><p>Оставшиеся перья собраны автоматически.<br/>Кот сделал вид, что всё шло по плану.</p><div className="wave-summary"><span><Skull size={19}/><b>{snapshot.kills}</b> уток</span><span><Feather size={19}/><b>{snapshot.feathers}</b> перьев</span></div>{relics.length > 0 && <div className="relic-strip">{relics.map(id => <span key={id}>{RELIC_MAP[id]?.name}</span>)}</div>}<button className="button button-primary" onClick={openShop}>В арсенал <ArrowRight size={20}/></button><small>ENTER — тоже работает</small></div></div>}
+    {shopOpen && <Shop wave={snapshot.wave} feathers={snapshot.feathers} offers={offers} rerollCost={rerollCost} run={run ?? { kills: snapshot.kills, damage: 0, taken: 0, feathers: snapshot.feathers, elapsed: 0, wave: snapshot.wave, victory: false, mode }} onBuy={buy} onReroll={reroll} onNext={next} selected={shopIndex}/>}
     {phase === 'results' && run && <Results run={run} level={snapshot.level} favoriteWeapon={favorite} progress={progress} difficulty={endlessDifficulty} relics={relics} onRestart={onRestart} onMenu={onMenu}/>}
     {phase === 'playing' && !snapshot.paused && snapshot.wave === 1 && snapshot.time > 50 && mode === 'campaign' && <div className="controls-toast"><span className="keyboard-control-hint"><b>WASD</b> или <b>стрелки</b> — двигаться · <b>ЛКМ</b> — бежать за курсором · <b>геймпад</b> — левый стик · оружие целится само</span><span className="touch-control-hint"><b>ДЖОЙСТИК</b> — двигаться · оружие целится само</span></div>}
   </main>
