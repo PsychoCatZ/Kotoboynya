@@ -47,6 +47,8 @@ export class Input {
     const rect = this.canvas.getBoundingClientRect()
     this.mouseX = e.clientX - rect.left
     this.mouseY = e.clientY - rect.top
+    // Mouse activity restores the visible cursor after gamepad play.
+    this.canvas.classList?.remove('using-pad')
   }
   private pointerDown = (e: PointerEvent) => {
     if (e.pointerType === 'mouse') {
@@ -111,6 +113,10 @@ export class Input {
     const mag = Math.hypot(x, y)
     this.padX = mag > 1 ? x / mag : x
     this.padY = mag > 1 ? y / mag : y
+    // Hiding the OS cursor while a gamepad is actively used: it otherwise
+    // just sits in a corner of the screen doing nothing.
+    const anyButton = pad.buttons.some(b => b.pressed)
+    if (mag > 0.3 || anyButton) this.canvas.classList?.add('using-pad')
     // Start (button 9) toggles pause; B (1) and RB (5) request a dash.
     const startPressed = pressed(9)
     if (startPressed && !this.padPrev[9]) this.onPause?.()

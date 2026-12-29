@@ -307,12 +307,24 @@ export class GameEngine {
     } else if (target) this.player.aim = Math.atan2(target.y - this.player.y, target.x - this.player.x)
   }
 
-  // Quick dodge dash: a short burst in the movement direction (or towards the
-  // aim when standing still) with brief invulnerability. Cooldown 1.8 s.
+  // Quick dodge dash: a short burst in the movement direction. When standing
+  // still, it retreats away from the nearest duck (never towards the decorative
+  // cursor/aim). If there is no direction and no threat, the request is ignored.
   private startDash() {
     const axis = this.mouseAxis() ?? this.input.axis()
     let dx = axis.x, dy = axis.y
-    if (Math.hypot(dx, dy) < 0.2) { dx = Math.cos(this.player.aim); dy = Math.sin(this.player.aim) }
+    if (Math.hypot(dx, dy) < 0.2) {
+      // Direct scan: the spatial grid is not populated yet on the first frame.
+      let target: Enemy | null = null
+      let bestDist = 700
+      for (const e of this.enemies) {
+        if (!e.active) continue
+        const d = Math.hypot(e.x - this.player.x, e.y - this.player.y)
+        if (d < bestDist) { bestDist = d; target = e }
+      }
+      if (!target) return
+      dx = this.player.x - target.x; dy = this.player.y - target.y
+    }
     const len = Math.hypot(dx, dy) || 1
     this.player.dashTime = 0.16
     this.player.dashX = dx / len * 1250
