@@ -155,5 +155,29 @@ console.log('=== Shop smoke ===')
 // Shop flow is covered by the campaign run: finishWave → generateOffers → buy/reroll
 // are exercised by continueToNextWave auto-drive and the level-up handler.
 
+console.log('=== Gamepad ===')
+// Simulate a connected pad: left stick pushed right, then Start pressed twice.
+const fakePad = { connected: true, axes: [1, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false })) }
+Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => [fakePad] }, configurable: true })
+const padEngine = new GameEngine(
+  canvas, new GameAudio(settings), settings,
+  { mode: 'campaign', meta: EMPTY_META_BONUSES, arenaId: 'yard', arenaSeed: 7 },
+  () => {},
+  offers => { padEngine.chooseLevelUp(offers[0].key) },
+  () => { padEngine.continueToNextWave() },
+  () => {},
+)
+drive(padEngine, 2)
+check('gamepad stick moves the cat', padEngine.player.x > 1130, `x=${padEngine.player.x.toFixed(0)} (start 1100)`)
+fakePad.buttons[9] = { pressed: true }
+drive(padEngine, 0.3)
+check('gamepad Start pauses', padEngine.paused)
+fakePad.buttons[9] = { pressed: false }
+drive(padEngine, 0.3)
+fakePad.buttons[9] = { pressed: true }
+drive(padEngine, 0.3)
+check('gamepad Start resumes', !padEngine.paused)
+padEngine.destroy()
+
 console.log(ok ? '\nALL RUNTIME CHECKS PASSED' : '\nRUNTIME FAILURES PRESENT')
 process.exit(ok ? 0 : 1)
