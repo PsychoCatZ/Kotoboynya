@@ -17,6 +17,6 @@ export function HUD({ snapshot, difficulty, onPause }: { snapshot: Snapshot; dif
       <div className="hud-right"><div className="hud-feathers panel"><Feather size={19}/><b>{snapshot.feathers}</b></div><button className="icon-button hud-pause" onClick={onPause} aria-label="Пауза"><Pause size={22}/></button></div>
     </div>
     {snapshot.bossMaxHp > 0 && snapshot.bossHp > 0 && <div className="boss-hud"><span>{snapshot.bossName || 'МЕГАУТКА'}</span><div className="bar"><i style={{ width: `${snapshot.bossHp / snapshot.bossMaxHp * 100}%` }}/></div></div>}
-    <div className="hud-bottom"><div className="weapon-strip">{snapshot.weapons.map((w, i) => <div className={`weapon-chip weapon-${w.id}`} key={`${w.id}-${i}`} title={`${WEAPONS[w.id].name}, уровень ${w.level}`}><Crosshair size={16}/><span>{WEAPONS[w.id].name}</span><b>{w.level}</b></div>)}</div><div className="hud-kills"><Skull size={16}/>{snapshot.kills}<span>· {snapshot.enemies} на поле</span></div></div>
+    <div className="hud-bottom"><div className="weapon-strip">{snapshot.weapons.map((w, i) => <div className={`weapon-chip weapon-${w.id}`} key={`${w.id}-${i}`} title={`${WEAPONS[w.id].name}, уровень ${w.level}`}><Crosshair size={16}/><span>{WEAPONS[w.id].name}</span><b>{w.level}</b></div>)}</div><div className="hud-kills"><Skull size={16}/>{snapshot.kills}<span>· {snapshot.enemies} на поле</span><span className={`hud-dash ${snapshot.dashCd <= 0 ? 'ready' : ''}`}>РЫВОК {snapshot.dashCd <= 0 ? '✓' : snapshot.dashCd.toFixed(1)}</span></div></div>
   </div>
 }

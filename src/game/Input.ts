@@ -9,6 +9,8 @@ export class Input {
   mouseX = 0
   mouseY = 0
   mouseDown = false
+  /** Set by Space/Shift, right mouse button or gamepad B/RB; consumed by the engine. */
+  dashRequested = false
   onPause?: () => void
   private padX = 0
   private padY = 0
@@ -35,6 +37,7 @@ export class Input {
   private keyDown = (e: KeyboardEvent) => {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault()
     if (e.code === 'Escape' && !e.repeat) this.onPause?.()
+    if ((e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) this.dashRequested = true
     this.keys.add(e.code)
   }
   private keyUp = (e: KeyboardEvent) => this.keys.delete(e.code)
@@ -48,6 +51,7 @@ export class Input {
   private pointerDown = (e: PointerEvent) => {
     if (e.pointerType === 'mouse') {
       if (e.button === 0) { this.trackMouse(e); this.mouseDown = true }
+      if (e.button === 2) this.dashRequested = true
       return
     }
     if (this.pointerId !== null) return
@@ -107,10 +111,13 @@ export class Input {
     const mag = Math.hypot(x, y)
     this.padX = mag > 1 ? x / mag : x
     this.padY = mag > 1 ? y / mag : y
-    // Start (button 9) toggles pause; other buttons are handled by the UI navigator.
+    // Start (button 9) toggles pause; B (1) and RB (5) request a dash.
     const startPressed = pressed(9)
     if (startPressed && !this.padPrev[9]) this.onPause?.()
     this.padPrev[9] = startPressed
+    if ((pressed(1) && !this.padPrev[1]) || (pressed(5) && !this.padPrev[5])) this.dashRequested = true
+    this.padPrev[1] = pressed(1)
+    this.padPrev[5] = pressed(5)
     this.padRaf = requestAnimationFrame(this.pollPad)
   }
 

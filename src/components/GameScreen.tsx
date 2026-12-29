@@ -19,7 +19,7 @@ import { uiGamepad } from '../game/uiGamepad'
 import type { EndlessDifficulty, CampaignDifficulty } from '../game/content/difficulty'
 import type { ArenaId } from '../game/content/arenas'
 
-const EMPTY_SNAPSHOT: Snapshot = { hp: 100, maxHp: 100, level: 1, xp: 0, xpNext: 24, wave: 1, time: 56, feathers: 0, kills: 0, enemies: 0, weapons: [], bossHp: 0, bossMaxHp: 0, bossName: '', paused: false, fps: 60, mode: 'campaign', weather: 'clear' }
+const EMPTY_SNAPSHOT: Snapshot = { hp: 100, maxHp: 100, level: 1, xp: 0, xpNext: 24, wave: 1, time: 56, feathers: 0, kills: 0, enemies: 0, weapons: [], bossHp: 0, bossMaxHp: 0, bossName: '', dashCd: 0, paused: false, fps: 60, mode: 'campaign', weather: 'clear' }
 
 interface Props {
   mode: GameMode
@@ -172,6 +172,6 @@ export function GameScreen({ mode, settings, meta, progress, loadout, endlessDif
     {phase === 'waveEnd' && <div className="wave-end overlay-screen"><div className="wave-end-card"><p className="overline">ПОЛЕ ВРЕМЕННО ОЧИЩЕНО</p><h2>Волна {snapshot.wave} пережита</h2><p>Оставшиеся перья собраны автоматически.<br/>Кот сделал вид, что всё шло по плану.</p><div className="wave-summary"><span><Skull size={19}/><b>{snapshot.kills}</b> уток</span><span><Feather size={19}/><b>{snapshot.feathers}</b> перьев</span></div>{relics.length > 0 && <div className="relic-strip">{relics.map(id => <span key={id}>{RELIC_MAP[id]?.name}</span>)}</div>}<button className="button button-primary" onClick={openShop}>В арсенал <ArrowRight size={20}/></button><small>ENTER — тоже работает</small></div></div>}
     {shopOpen && <Shop wave={snapshot.wave} feathers={snapshot.feathers} offers={offers} rerollCost={rerollCost} run={run ?? { kills: snapshot.kills, damage: 0, taken: 0, feathers: snapshot.feathers, elapsed: 0, wave: snapshot.wave, victory: false, mode }} onBuy={buy} onReroll={reroll} onNext={next}/>}
     {phase === 'results' && run && <Results run={run} level={snapshot.level} favoriteWeapon={favorite} progress={progress} difficulty={endlessDifficulty} campaignDifficulty={campaignDifficulty} relics={relics} onRestart={onRestart} onMenu={onMenu}/>}
-    {phase === 'playing' && !snapshot.paused && snapshot.wave === 1 && snapshot.time > 50 && mode === 'campaign' && <div className="controls-toast"><span className="keyboard-control-hint"><b>WASD</b> или <b>стрелки</b> — двигаться · <b>ЛКМ</b> — бежать за курсором · <b>геймпад</b> — левый стик · оружие целится само</span><span className="touch-control-hint"><b>ДЖОЙСТИК</b> — двигаться · оружие целится само</span></div>}
+    {phase === 'playing' && !snapshot.paused && snapshot.wave === 1 && snapshot.time > 50 && mode === 'campaign' && <div className="controls-toast"><span className="keyboard-control-hint"><b>WASD</b> или <b>стрелки</b> — двигаться · <b>ЛКМ</b> — бежать за курсором · <b>ПРОБЕЛ</b> — рывок · <b>геймпад</b> — левый стик · оружие целится само</span><span className="touch-control-hint"><b>ДЖОЙСТИК</b> — двигаться · оружие целится само</span></div>}
   </main>
 }

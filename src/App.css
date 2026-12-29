@@ -349,6 +349,8 @@
 
 /* Gamepad focus ring for DOM UI navigation */
 .pad-focused { outline: 3px solid var(--yellow) !important; outline-offset: 3px; }
+.hud-dash { margin-left: 10px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: #9a9280; font-size: 11px; font-weight: 800; }
+.hud-dash.ready { border-color: var(--yellow); color: var(--yellow); }
 .hud-weather { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: rgba(190,220,255,.14); color: #cfe3ff; font-size: 10px; font-style: normal; font-weight: 800; letter-spacing: .08em; vertical-align: middle; }
 
 @media (max-width: 1000px) {

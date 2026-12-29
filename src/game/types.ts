@@ -33,6 +33,8 @@ export interface Player {
   hp: number; level: number; xp: number; xpNext: number
   invulnerable: number; aim: number; walk: number; ninthLives: number
   rageTimer: number
+  /** Dash (dodge roll): cooldown, active time and dash velocity. */
+  dashCd: number; dashTime: number; dashX: number; dashY: number
   stats: Stats
 }
 
@@ -94,6 +96,7 @@ export interface Snapshot {
   wave: number; time: number; feathers: number; kills: number
   enemies: number; weapons: WeaponState[]; bossHp: number; bossMaxHp: number
   bossName: string
+  dashCd: number
   paused: boolean; fps: number
   mode: GameMode
   weather: import('./content/weather').WeatherType

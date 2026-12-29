@@ -14,7 +14,7 @@ export class GameAudio {
 
   update(settings: Settings) { this.settings = settings }
 
-  tone(kind: 'shot' | 'hit' | 'death' | 'pickup' | 'hurt' | 'buy' | 'wave' | 'boss' | 'laser' | 'explode') {
+  tone(kind: 'shot' | 'hit' | 'death' | 'pickup' | 'hurt' | 'buy' | 'wave' | 'boss' | 'laser' | 'explode' | 'dash') {
     const volume = this.settings.master * this.settings.effects
     if (volume <= 0) return
     const nowMs = performance.now()
@@ -31,6 +31,7 @@ export class GameAudio {
       hurt: [130, 48, 0.18, 'sawtooth', 0.14], buy: [420, 780, 0.16, 'triangle', 0.1],
       wave: [220, 520, 0.28, 'square', 0.08], boss: [75, 32, 0.8, 'sawtooth', 0.16],
       laser: [980, 260, 0.12, 'sawtooth', 0.07], explode: [90, 28, 0.3, 'square', 0.14],
+      dash: [520, 180, 0.14, 'triangle', 0.08],
     } as const
     const [from, to, duration, type, level] = presets[kind]
     osc.type = type

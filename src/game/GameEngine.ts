@@ -144,7 +144,7 @@ export class GameEngine {
     stats.armor += meta.armor
     stats.pickup *= meta.pickup
     stats.dodge += meta.dodge
-    this.player = { x: ARENA_W / 2, y: ARENA_H / 2, vx: 0, vy: 0, r: 23, hp: stats.maxHp, level: 1, xp: 0, xpNext: 24, invulnerable: 0, aim: 0, walk: 0, ninthLives: 0, rageTimer: 0, stats }
+    this.player = { x: ARENA_W / 2, y: ARENA_H / 2, vx: 0, vy: 0, r: 23, hp: stats.maxHp, level: 1, xp: 0, xpNext: 24, invulnerable: 0, aim: 0, walk: 0, ninthLives: 0, rageTimer: 0, dashCd: 0, dashTime: 0, dashX: 0, dashY: 0, stats }
     this.applyLoadout(start.loadout)
     this.cameraX = this.player.x
     this.cameraY = this.player.y
@@ -279,10 +279,21 @@ export class GameEngine {
   }
 
   private updatePlayer(dt: number) {
+    this.player.dashCd = Math.max(0, this.player.dashCd - dt)
+    if (this.input.dashRequested) {
+      this.input.dashRequested = false
+      if (this.player.dashCd <= 0 && this.player.dashTime <= 0) this.startDash()
+    }
     const axis = this.mouseAxis() ?? this.input.axis()
     const speed = this.player.stats.speed * WEATHERS[this.weather].playerSpeedMul
-    this.player.vx += (axis.x * speed - this.player.vx) * Math.min(1, dt * 14)
-    this.player.vy += (axis.y * speed - this.player.vy) * Math.min(1, dt * 14)
+    if (this.player.dashTime > 0) {
+      this.player.dashTime -= dt
+      this.player.vx = this.player.dashX
+      this.player.vy = this.player.dashY
+    } else {
+      this.player.vx += (axis.x * speed - this.player.vx) * Math.min(1, dt * 14)
+      this.player.vy += (axis.y * speed - this.player.vy) * Math.min(1, dt * 14)
+    }
     const nextX = this.player.x + this.player.vx * dt
     const nextY = this.player.y + this.player.vy * dt
     this.player.x = Math.max(45, Math.min(ARENA_W - 45, nextX))
@@ -294,6 +305,21 @@ export class GameEngine {
       // While the left button is held, the cat runs toward (and faces) the cursor.
       this.player.aim = Math.atan2(this.mousePoint.y - this.player.y, this.mousePoint.x - this.player.x)
     } else if (target) this.player.aim = Math.atan2(target.y - this.player.y, target.x - this.player.x)
+  }
+
+  // Quick dodge dash: a short burst in the movement direction (or towards the
+  // aim when standing still) with brief invulnerability. Cooldown 1.8 s.
+  private startDash() {
+    const axis = this.mouseAxis() ?? this.input.axis()
+    let dx = axis.x, dy = axis.y
+    if (Math.hypot(dx, dy) < 0.2) { dx = Math.cos(this.player.aim); dy = Math.sin(this.player.aim) }
+    const len = Math.hypot(dx, dy) || 1
+    this.player.dashTime = 0.16
+    this.player.dashX = dx / len * 1250
+    this.player.dashY = dy / len * 1250
+    this.player.dashCd = 1.8
+    this.player.invulnerable = Math.max(this.player.invulnerable, 0.35)
+    this.audio.tone('dash')
   }
 
   // Cursor position in world coordinates (null when the mouse isn't steering).
@@ -879,7 +905,7 @@ export class GameEngine {
       hp: this.player.hp, maxHp: this.player.stats.maxHp, level: this.player.level, xp: this.player.xp, xpNext: this.player.xpNext,
       wave: this.wave, time: this.mode === 'endless' ? this.run.elapsed : this.timeLeft,
       feathers: this.feathersCount, kills: this.run.kills, enemies: this.enemies.filter(e => e.active).length,
-      weapons: this.weapons.map(w => ({ ...w })), bossHp: this.bossHp, bossMaxHp: this.bossMaxHp, bossName: this.bossName,
+      weapons: this.weapons.map(w => ({ ...w })), bossHp: this.bossHp, bossMaxHp: this.bossMaxHp, bossName: this.bossName, dashCd: this.player.dashCd,
       paused: this.paused, fps: this.fps, mode: this.mode, weather: this.weather,
     })
   }

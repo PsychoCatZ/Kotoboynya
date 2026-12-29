@@ -200,6 +200,23 @@ console.log('=== Shop smoke ===')
 // Shop flow is covered by the campaign run: finishWave → generateOffers → buy/reroll
 // are exercised by continueToNextWave auto-drive and the level-up handler.
 
+console.log('=== Dash ===')
+const dashEngine = new GameEngine(
+  canvas, new GameAudio(settings), settings,
+  { mode: 'campaign', meta: EMPTY_META_BONUSES, arenaId: 'yard', arenaSeed: 21 },
+  () => {}, () => {}, () => {}, () => {},
+)
+const startX = dashEngine.player.x
+dashEngine.input.dashRequested = true
+drive(dashEngine, 0.1)
+check('dash moves the cat', dashEngine.player.x > startX + 30, `x ${startX.toFixed(0)} -> ${dashEngine.player.x.toFixed(0)}`)
+check('dash grants i-frames', dashEngine.player.invulnerable > 0, `invulnerable ${dashEngine.player.invulnerable.toFixed(2)}`)
+check('dash goes on cooldown', dashEngine.player.dashCd > 1.5, `cd ${dashEngine.player.dashCd.toFixed(2)}`)
+dashEngine.input.dashRequested = true
+drive(dashEngine, 0.1)
+check('dash cannot spam during cooldown', dashEngine.player.dashCd < 1.8, `cd ${dashEngine.player.dashCd.toFixed(2)}`)
+dashEngine.destroy()
+
 console.log('=== Gamepad ===')
 // Simulate a connected pad: left stick pushed right, then Start pressed twice.
 const fakePad = { connected: true, axes: [1, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false })) }
